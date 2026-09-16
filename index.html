@@ -214,7 +214,7 @@
         .active-page { display: flex; flex-direction: column; }
         @keyframes fadeIn { from { opacity: 0; transform: scale(0.995); } to { opacity: 1; transform: scale(1); } }
 
-        /* 연간 실적 종합 강조 배너 스타일 */
+        /* 年間実績総合バナー */
         .annual-summary-banner {
             background: linear-gradient(145deg, #FFFFFF 0%, #EDF4FA 100%);
             border-radius: 20px;
@@ -720,8 +720,8 @@
         .file-status { font-size: 0.74rem; color: #486581; text-align: center; margin-bottom: 3px; font-weight: 700; }
         hr { width:100%; border:0; border-top: 1.5px dashed #BCCCDC; margin: 6px 0; }    
 
-        /* ポップアップモーダルスタイル */
-        #excludeModal {
+        /* ポップアップモーダル共通スタイル */
+        .modal-overlay {
             display: none;
             position: fixed;
             top: 0; left: 0; width: 100vw; height: 100vh;
@@ -733,7 +733,7 @@
         }
         .modal-content {
             background: #FFFFFF;
-            width: 500px;
+            width: 520px;
             max-width: 90vw;
             border-radius: 20px;
             padding: 24px;
@@ -756,7 +756,7 @@
             gap: 8px;
         }
         .modal-body {
-            max-height: 250px;
+            max-height: 260px;
             overflow-y: auto;
             background: #F8FAFC;
             border: 1px solid #E2E8F0;
@@ -764,12 +764,13 @@
             padding: 12px;
         }
         .excluded-item-row {
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             padding: 6px 0;
             border-bottom: 1px solid #EDF2F7;
             color: #334155;
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: 10px;
         }
         .excluded-item-row:last-child { border-bottom: none; }
@@ -781,7 +782,7 @@
             background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
             color: white;
             border: none;
-            padding: 8px 20px;
+            padding: 8px 22px;
             border-radius: 12px;
             font-weight: 800;
             cursor: pointer;
@@ -790,7 +791,7 @@
         .modal-ok-btn:hover { filter: brightness(1.1); }
         .modal-ok-btn:active { transform: translateY(2px); }
 
-        /* 一括種類入力バーのスタイル */
+        /* 一括種類入力コントロールバー */
         .batch-action-bar {
             display: flex;
             align-items: center;
@@ -830,7 +831,7 @@
 </head>
 <body>
     <!-- 除外された項目確認用ポップアップモーダル -->
-    <div id="excludeModal">
+    <div id="excludeModal" class="modal-overlay">
         <div class="modal-content">
             <div class="modal-title">
                 <span>🔔 販売済み等のため在庫から除外された商品</span>
@@ -841,6 +842,22 @@
             <div class="modal-body" id="excludeModalList"></div>
             <div class="modal-footer">
                 <button class="modal-ok-btn" onclick="closeExcludeModal()">確認</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新規追加された販売履歴確認用ポップアップモーダル -->
+    <div id="newSalesModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-title">
+                <span>🎉 新規販売データの追加完了</span>
+            </div>
+            <div style="font-size: 0.82rem; color: #64748B;" id="newSalesSummaryText">
+                新しく追加された販売履歴の一覧です。
+            </div>
+            <div class="modal-body" id="newSalesModalList"></div>
+            <div class="modal-footer">
+                <button class="modal-ok-btn" onclick="closeNewSalesModal()">確認</button>
             </div>
         </div>
     </div>
@@ -891,26 +908,26 @@
         </header>
         
         <div id="dashboardPage" class="page-content active-page">
-            <!-- 연간 매출, 비용, 이익, 판매갯수 표시 배너 -->
+            <!-- 年間売上・費用・利益・販売数サマリーバナー -->
             <div class="annual-summary-banner">
                 <div class="annual-item">
-                    <span class="annual-label">📅 연간 매출:</span>
+                    <span class="annual-label">📅 年間売上:</span>
                     <span class="annual-value" id="annual-revenue" style="color: #1D4ED8;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">💸 연간 비용:</span>
+                    <span class="annual-label">💸 年間費用:</span>
                     <span class="annual-value" id="annual-cost" style="color: #DC2626;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">📈 연간 이익:</span>
+                    <span class="annual-label">📈 年間利益:</span>
                     <span class="annual-value" id="annual-profit" style="color: #16A34A;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">📦 연간 판매갯수:</span>
-                    <span class="annual-value" id="annual-count" style="color: #FF7043;">0개</span>
+                    <span class="annual-label">📦 年間販売数:</span>
+                    <span class="annual-value" id="annual-count" style="color: #FF7043;">0個</span>
                 </div>
             </div>
 
@@ -984,7 +1001,7 @@
                         <span>|</span>
                         <div class="stock-stat-group">表示中: <span class="stock-stat-val" style="color:#16A34A;" id="stat-sel-stock-cnt">0</span></div>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('allStock')">📊 Excel ダウン로드 (.xlsx)</button>
+                    <button class="excel-down-btn" onclick="exportToExcel('allStock')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
                 <!-- 一括種類入力コントロールバー -->
                 <div class="batch-action-bar">
@@ -1017,7 +1034,7 @@
                         <span>|</span>
                         <div class="sales-stat-item">平均純利益率: <span class="sales-stat-val" style="color:#2563EB;" id="stat-avg-margin">0.0%</span></div>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('salesList')">📊 Excel ダウン로드 (.xlsx)</button>
+                    <button class="excel-down-btn" onclick="exportToExcel('salesList')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
                 <div id="salesListTable"></div>
             </div>
@@ -1029,7 +1046,7 @@
                         <h3>再出品予定リスト</h3>
                         <span class="table-count-badge" id="badge-resale-count">全 0 件</span>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('resale')">📊 Excel ダウン로드 (.xlsx)</button>
+                    <button class="excel-down-btn" onclick="exportToExcel('resale')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
                 <div id="resaleTable"></div>
             </div>
@@ -1430,7 +1447,7 @@
             categoryInput.value = '';
             document.getElementById('selectAllCheckbox').checked = false;
             updateAllUI();
-            alert(`選択した ${checkboxes.length}件 の商品の種類が [ ${newCat} ] に一括適用され、ローカルに保存されました。`);
+            alert(`選択した ${checkboxes.length}件 の商品の種類が [ ${newCat} ] に一括適用され、保存されました。`);
         }
 
         function showExcludeModal(excludedItems) {
@@ -1447,6 +1464,50 @@
 
         function closeExcludeModal() {
             document.getElementById('excludeModal').style.display = 'none';
+        }
+
+        /* 販売履歴の固有キー生成関数（重複判定用） */
+        function getSalesUniqueKey(item) {
+            if (item['商品ID'] && String(item['商品ID']).trim()) {
+                return 'ID_' + String(item['商品ID']).trim();
+            }
+            if (item['商品URL'] && String(item['商品URL']).trim() && String(item['商品URL']).trim() !== '#') {
+                return 'URL_' + String(item['商品URL']).trim();
+            }
+            const d = item['購入完了日'] || '';
+            const name = item['商品名'] || '';
+            const price = item['商品代金'] || '';
+            return `KEY_${d}_${name}_${price}`.trim();
+        }
+
+        /* 新規追加された販売履歴ポップアップ */
+        function showNewSalesModal(newItems) {
+            if (!newItems || newItems.length === 0) return;
+            const summaryText = document.getElementById('newSalesSummaryText');
+            if (summaryText) {
+                summaryText.innerText = `計 ${newItems.length}件 の新しい販売データが既存履歴に追加されました。`;
+            }
+            const listEl = document.getElementById('newSalesModalList');
+            if (listEl) {
+                listEl.innerHTML = newItems.map((item, idx) => {
+                    const price = parseInt(String(item['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
+                    return `
+                        <div class="excluded-item-row">
+                            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:340px;">
+                                <b>${idx + 1}.</b> ${item['商品名'] || '商品名なし'}
+                            </span>
+                            <span style="color: #16A34A; font-weight: 900; white-space: nowrap;">
+                                ¥${price.toLocaleString()}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+            document.getElementById('newSalesModal').style.display = 'flex';
+        }
+
+        function closeNewSalesModal() {
+            document.getElementById('newSalesModal').style.display = 'none';
         }
 
         function removeSoldFromListing() {
@@ -1498,6 +1559,7 @@
                 const options = { header: true, skipEmptyLines: true, transformHeader: h => h.trim().replace(/^\ufeff/, "") };            
                 
                 let loaded = 0, target = (lFile?1:0) + (sFile?1:0) + (cFile?1:0);
+                let newlyAddedSales = [];
 
                 if (target === 0) {
                     if (rawListing.length > 0 || rawSales.length > 0 || Object.keys(masterMap).length > 0) {
@@ -1531,12 +1593,25 @@
                         }
                     });
                 }            
+
                 if (sFile) {
                     Papa.parse(sFile, { 
                         ...options, 
                         complete: r => { 
-                            rawSales = r.data; 
-                            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales)); 
+                            const uploadedData = r.data || [];
+                            const existingKeys = new Set(rawSales.map(item => getSalesUniqueKey(item)));
+                            
+                            // 既存データに含まれていない新規販売項目のみ抽出
+                            newlyAddedSales = uploadedData.filter(item => {
+                                const key = getSalesUniqueKey(item);
+                                return key && !existingKeys.has(key);
+                            });
+
+                            // 既存データを保持しつつ新規データのみ先頭に追加（マージ）
+                            if (newlyAddedSales.length > 0) {
+                                rawSales = [...newlyAddedSales, ...rawSales];
+                                localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
+                            }
                             check(); 
                         }
                     });
@@ -1548,9 +1623,18 @@
                         applyMasterData();
                         const excludedItems = removeSoldFromListing();
                         updateAllUI(); 
+
+                        // 新規販売データが追加された場合はポップアップを表示
+                        if (newlyAddedSales.length > 0) {
+                            showNewSalesModal(newlyAddedSales);
+                        } else if (sFile && newlyAddedSales.length === 0) {
+                            alert("新しく追加された販売履歴はありません（すべて既存データと重複しています）。");
+                        }
+
+                        // 在庫から除外された項目がある場合のポップアップ
                         if (excludedItems.length > 0) {
                             showExcludeModal(excludedItems);
-                        } else {
+                        } else if (!newlyAddedSales.length && !sFile) {
                             alert("新しいデータを反映しました。");
                         }
                     } 
@@ -1625,7 +1709,7 @@
                     const p = parseInt(String(d['販売利益'] || "0").replace(/[^0-9]/g, "")) || 0;
                     const cost = parseInt(d['仕入れ単価']) || 0;
 
-                    // 연간 집계 (현재 연도 기준)
+                    // 年間集計（現在の年を基準）
                     if (ds.startsWith(targetYearStr)) {
                         annualCount++;
                         annualRevenue += r;
@@ -1633,7 +1717,7 @@
                         annualProfit += p;
                     }
 
-                    // 이번 달 집계
+                    // 今月集計
                     if (ds.includes(targetMonthStr)) {
                         curMonthCount++;
                         curMonthRev += r;
@@ -1642,12 +1726,12 @@
                 });
                 const curMonthCost = Math.max(0, curMonthRev - curMonthProfit);
 
-                // 연간 데이터 화면 반영
+                // 年間サマリー更新
                 const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
                 setTxt('annual-revenue', `¥${annualRevenue.toLocaleString()}`);
                 setTxt('annual-cost', `¥${annualCost.toLocaleString()}`);
                 setTxt('annual-profit', `¥${annualProfit.toLocaleString()}`);
-                setTxt('annual-count', `${annualCount.toLocaleString()}개`);
+                setTxt('annual-count', `${annualCount.toLocaleString()}個`);
 
                 let totalRev = 0;
                 let totalCost = 0;
@@ -2071,7 +2155,7 @@
                 const tblR = document.getElementById('resaleTable');
                 if (tblR) tblR.innerHTML = hR + `</tbody></table>`;
             } catch(e) {
-                console.error("rebuildTables Error:", e);
+                console.error("updateAllUI Error:", e);
             }        
         }
 
@@ -2203,9 +2287,9 @@
             } else if (type === 'salesList') {
                 fileName = `メルカリ_販売品一覧_${todayStr}.xlsx`;
                 exportData = rawSales.map(item => {
-                    const price = parseInt(String(item['商品代金'] || '0').replace(/[^0-9]/g, '')) || 0;
+                    const price = parseInt(String(item['商品代金'] || '0').replace(/[^0-9]/g, "")) || 0;
                     const cost = parseInt(item['仕入れ単価']) || 0;
-                    const profit = parseInt(String(item['販売利益'] || '0').replace(/[^0-9]/g, '')) || 0;
+                    const profit = parseInt(String(item['販売利益'] || '0').replace(/[^0-9]/g, "")) || 0;
                     const fee = Math.max(0, price - profit);
                     const netProfit = profit - cost;
 
