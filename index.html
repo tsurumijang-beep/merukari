@@ -214,70 +214,36 @@
         .active-page { display: flex; flex-direction: column; }
         @keyframes fadeIn { from { opacity: 0; transform: scale(0.995); } to { opacity: 1; transform: scale(1); } }
 
-        .manual-input-box {
-            background: linear-gradient(180deg, #FFFFFF 0%, #EDF4FA 100%);
+        /* 연간 실적 종합 강조 배너 스타일 */
+        .annual-summary-banner {
+            background: linear-gradient(145deg, #FFFFFF 0%, #EDF4FA 100%);
             border-radius: 20px;
-            padding: 8px 18px;
+            padding: 10px 20px;
             margin-bottom: 10px;
             box-shadow: var(--clay-card);
             display: flex;
             align-items: center;
-            gap: 12px;
-            border: 2px solid rgba(255, 255, 255, 0.9);
-            height: 48px;
-            min-height: 48px;
+            justify-content: space-around;
+            border: 2.5px solid rgba(255, 255, 255, 0.9);
+            height: 56px;
+            min-height: 56px;
         }
-        .manual-input-box label {
-            font-weight: 900;
-            color: #0277BD;
-            font-size: 0.88rem;
+        .annual-item {
             display: flex;
             align-items: center;
-            gap: 6px;
-            white-space: nowrap;
+            gap: 8px;
+        }
+        .annual-label {
+            font-size: 0.88rem;
+            font-weight: 900;
+            color: #334E68;
             text-shadow: 1px 1px 0 rgba(255,255,255,0.8);
         }
-        .manual-input-box input[type="text"] {
-            padding: 6px 14px;
-            background: #E8F1F8;
-            border: 1.5px solid #CFE2F3;
-            border-radius: 12px;
-            font-size: 0.92rem;
-            font-weight: 800;
-            width: 135px;
-            outline: none;
-            transition: all 0.2s;
-            text-align: center;
-            letter-spacing: 2px;
-            box-shadow: var(--inset-field);
-            color: #1A365D;
-        }
-        .manual-input-box input[type="text"]:focus {
-            background: #FFFFFF;
-            border-color: var(--accent-blue);
-            box-shadow: inset 2px 2px 4px rgba(41, 134, 254, 0.2), 0 0 8px rgba(41, 134, 254, 0.3);
-        }
-        .manual-btn {
-            background: linear-gradient(180deg, #FF8A65 0%, #E64A19 100%);
-            color: white;
-            border: 1px solid rgba(255,255,255,0.4);
-            padding: 7px 16px;
-            border-radius: 12px;
+        .annual-value {
+            font-size: 1.35rem;
             font-weight: 900;
-            cursor: pointer;
-            box-shadow: var(--btn-3d);
-            transition: all 0.15s;
-            white-space: nowrap;
-            font-size: 0.84rem;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.25);
-        }
-        .manual-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
-        .manual-btn:active { transform: translateY(3px); box-shadow: var(--btn-3d-pressed); }
-        .manual-hint {
-            font-size: 0.76rem;
-            color: #64748B;
-            margin-left: auto;
-            font-weight: 700;
+            letter-spacing: -0.5px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
         }
         
         .dashboard-grid { 
@@ -286,7 +252,7 @@
             grid-template-rows: 1fr 1fr;
             gap: 12px; 
             flex: 1;
-            height: calc(100% - 58px);
+            height: calc(100% - 66px);
             min-height: 0;
         }
         .col-inv { grid-column: span 5; }
@@ -925,11 +891,27 @@
         </header>
         
         <div id="dashboardPage" class="page-content active-page">
-            <div class="manual-input-box">
-                <label for="manualStockCode">🏷️ 管理番号販売処理:</label>
-                <input type="text" id="manualStockCode" placeholder="例: H023" maxlength="10">
-                <button class="manual-btn" onclick="processManualSold()">販売完了処理</button>
-                <div class="manual-hint">※ 番号を入力すると「全在庫一覧」から除外され、「販売品一覧」へ即時反映されます。</div>
+            <!-- 연간 매출, 비용, 이익, 판매갯수 표시 배너 -->
+            <div class="annual-summary-banner">
+                <div class="annual-item">
+                    <span class="annual-label">📅 연간 매출:</span>
+                    <span class="annual-value" id="annual-revenue" style="color: #1D4ED8;">¥0</span>
+                </div>
+                <div style="color: #CBD5E1; font-weight: bold;">|</div>
+                <div class="annual-item">
+                    <span class="annual-label">💸 연간 비용:</span>
+                    <span class="annual-value" id="annual-cost" style="color: #DC2626;">¥0</span>
+                </div>
+                <div style="color: #CBD5E1; font-weight: bold;">|</div>
+                <div class="annual-item">
+                    <span class="annual-label">📈 연간 이익:</span>
+                    <span class="annual-value" id="annual-profit" style="color: #16A34A;">¥0</span>
+                </div>
+                <div style="color: #CBD5E1; font-weight: bold;">|</div>
+                <div class="annual-item">
+                    <span class="annual-label">📦 연간 판매갯수:</span>
+                    <span class="annual-value" id="annual-count" style="color: #FF7043;">0개</span>
+                </div>
             </div>
 
             <div class="dashboard-grid">                
@@ -1091,13 +1073,6 @@
             removeSoldFromListing();
             applyMasterData();
             updateAllUI();
-
-            const manualInput = document.getElementById('manualStockCode');
-            if (manualInput) {
-                manualInput.addEventListener('keyup', function(e) {
-                    if (e.key === 'Enter') processManualSold();
-                });
-            }
 
             window.addEventListener('click', function(e) {
                 if (!e.target.closest('.multiselect-dropdown')) {
@@ -1514,70 +1489,6 @@
             return excludedItems;
         }
 
-        function processManualSold() {
-            const inputEl = document.getElementById('manualStockCode');
-            const codeRaw = (inputEl.value || '').trim();
-
-            if (!codeRaw) {
-                alert("管理番号を入力してください。");
-                inputEl.focus();
-                return;
-            }
-
-            const foundIndex = rawListing.findIndex(item => {
-                const rawICode = item['メルカリ管理番号'] || item['管理番号'];
-                const itemCode = (rawICode && rawICode !== '-') ? String(rawICode).trim() : extractStockCode(item['商品名']);
-                return itemCode === codeRaw || (item['商品名'] && item['商品名'].includes(codeRaw));
-            });
-
-            if (foundIndex === -1) {
-                alert(`管理番号 [ ${codeRaw} ] に該当する商品を「全在庫一覧」で見つけることができませんでした。`);
-                return;
-            }
-
-            const matchedItem = rawListing.splice(foundIndex, 1)[0];
-
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            const ss = String(now.getSeconds()).padStart(2, '0');
-            const nowStr = `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
-
-            const price = parseInt(String(matchedItem['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
-            const fee = Math.floor(price * 0.1);
-            const profit = price - fee;
-
-            const pName = matchedItem['商品名'];
-            let savedCost = matchedItem['仕入れ単価'] || 0;
-            if (!savedCost && masterMap[codeRaw] && masterMap[codeRaw].cost) savedCost = masterMap[codeRaw].cost;
-            if (!savedCost && pName && masterMap[pName] && masterMap[pName].cost) savedCost = masterMap[pName].cost;
-
-            const newSoldItem = {
-                '購入完了日': nowStr,
-                '商品ID': matchedItem['商品ID'] || ('manual_' + Date.now()),
-                '商品名': pName || `手動販売商品 (${codeRaw})`,
-                '商品URL': matchedItem['商品URL'] || '#',
-                '商品代金': price.toString(),
-                '販売利益': profit.toString(),
-                '配送の方法': matchedItem['配送の方法'] || 'ゆうゆうメルカリ便',
-                '管理番号': codeRaw,
-                '注文NO': matchedItem['注文NO'] || (masterMap[codeRaw] ? masterMap[codeRaw].orderNo : '-'),
-                'SKU': matchedItem['SKU'] || (masterMap[codeRaw] ? masterMap[codeRaw].sku : '-'),
-                '仕入れ単価': savedCost
-            };
-
-            rawSales.unshift(newSoldItem);
-
-            localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
-            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
-
-            updateAllUI();
-            showExcludeModal([matchedItem]);
-        }
-
         const applyBtnEl = document.getElementById('applyBtn');
         if (applyBtnEl) {
             applyBtnEl.onclick = function() {            
@@ -1697,22 +1608,46 @@
                 const curY = now.getFullYear();
                 const curM = (now.getMonth() + 1).toString().padStart(2, '0');
                 const targetMonthStr = `${curY}-${curM}`;
+                const targetYearStr = `${curY}`;
 
                 let curMonthCount = 0;
                 let curMonthRev = 0;
                 let curMonthProfit = 0;
 
+                let annualCount = 0;
+                let annualRevenue = 0;
+                let annualCost = 0;
+                let annualProfit = 0;
+
                 rawSales.forEach(d => {
                     const ds = d['購入完了日'] || "";
+                    const r = parseInt(String(d['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
+                    const p = parseInt(String(d['販売利益'] || "0").replace(/[^0-9]/g, "")) || 0;
+                    const cost = parseInt(d['仕入れ単価']) || 0;
+
+                    // 연간 집계 (현재 연도 기준)
+                    if (ds.startsWith(targetYearStr)) {
+                        annualCount++;
+                        annualRevenue += r;
+                        annualCost += cost;
+                        annualProfit += p;
+                    }
+
+                    // 이번 달 집계
                     if (ds.includes(targetMonthStr)) {
                         curMonthCount++;
-                        const p = parseInt(String(d['販売利益'] || "0").replace(/[^0-9]/g, "")) || 0;
-                        const r = parseInt(String(d['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
                         curMonthRev += r;
                         curMonthProfit += p;
                     }
                 });
                 const curMonthCost = Math.max(0, curMonthRev - curMonthProfit);
+
+                // 연간 데이터 화면 반영
+                const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
+                setTxt('annual-revenue', `¥${annualRevenue.toLocaleString()}`);
+                setTxt('annual-cost', `¥${annualCost.toLocaleString()}`);
+                setTxt('annual-profit', `¥${annualProfit.toLocaleString()}`);
+                setTxt('annual-count', `${annualCount.toLocaleString()}개`);
 
                 let totalRev = 0;
                 let totalCost = 0;
@@ -1733,8 +1668,6 @@
                 });
 
                 const avgMargin = totalRev > 0 ? ((totalNet / totalRev) * 100).toFixed(1) : '0.0';
-
-                const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
 
                 setTxt('count-stock', stockCount.toLocaleString());            
                 setTxt('count-sales-month', curMonthCount.toLocaleString());
@@ -1971,7 +1904,6 @@
                 setTxt('stat-sel-types', `${selectedCategories.length}件`);
                 setTxt('stat-sel-stock-cnt', `${filteredListing.length}件`);
 
-                // 💡 전재고 일람 테이블에 配送の方法(배송 방법) 컬럼 추가 및 정렬 적용
                 let hA = `<table><thead><tr>
                     <th style="width: 35px; text-align: center;">選択</th>
                     <th class="${getCls('allStock','出品日時')}" onclick="triggerSort('allStock','出品日時')">出品日時</th>
