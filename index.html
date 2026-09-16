@@ -1183,7 +1183,7 @@
                             masterMap[code] = {
                                 orderNo: orderNo || (masterMap[code] ? masterMap[code].orderNo : '-'),
                                 sku: sku || (masterMap[code] ? masterMap[code].sku : '-'),
-                                cost: cost,
+                                cost: cost > 0 ? cost : (masterMap[code] ? masterMap[code].cost : 0),
                                 category: category || (masterMap[code] ? masterMap[code].category : ''),
                                 shipping: shipping || (masterMap[code] ? masterMap[code].shipping : '')
                             };
@@ -1192,7 +1192,7 @@
                         
                         if (productName) {
                             if (!masterMap[productName]) masterMap[productName] = {};
-                            masterMap[productName].cost = cost;
+                            if (cost > 0) masterMap[productName].cost = cost;
                             if (category) masterMap[productName].category = category;
                             if (shipping) masterMap[productName].shipping = shipping;
                         }
@@ -1238,6 +1238,7 @@
             return tokens[0] && tokens[0].trim() !== '' ? tokens[0].trim() : '-';
         }
 
+        /* 既存の仕入れ単価および手動編集データを絶対に保護するマスタ適用関数 */
         function applyMasterData() {
             [rawListing, rawSales].forEach(list => {
                 if (!Array.isArray(list)) return;
@@ -1257,12 +1258,18 @@
                         matchedMaster = masterMap[pName];
                     }
 
+                    // 既存の仕入れ単価を数値として判定（既に0より大きい値が入っていれば上書きしない）
+                    const existingCost = parseInt(String(item['仕入れ単価'] || '0').replace(/[^0-9]/g, '')) || 0;
+
                     if (matchedMaster) {
                         item['注文NO'] = item['注文NO'] && item['注文NO'] !== '-' ? item['注文NO'] : (matchedMaster.orderNo || '-');
                         item['SKU'] = item['SKU'] && item['SKU'] !== '-' ? item['SKU'] : (matchedMaster.sku || '-');
                         
-                        if (item['仕入れ単価'] === undefined || item['仕入れ単価'] === 0 || item['仕入れ単価'] === '-' || item['仕入れ単価'] === '') {
+                        // 既存の仕入れ単価がない場合のみマスタから補充
+                        if (existingCost === 0) {
                             item['仕入れ単価'] = matchedMaster.cost || 0;
+                        } else {
+                            item['仕入れ単価'] = existingCost;
                         }
 
                         const storedCat = matchedMaster.category || (masterMap[pName] ? masterMap[pName].category : '');
@@ -1277,7 +1284,7 @@
                     } else {
                         item['注文NO'] = item['注文NO'] || '-';
                         item['SKU'] = item['SKU'] || '-';
-                        item['仕入れ単価'] = item['仕入れ単価'] || 0;
+                        item['仕入れ単価'] = existingCost;
                         item['配送の方法'] = item['配送の方法'] || '未定';
                     }
 
@@ -1328,7 +1335,9 @@
                     if (newCode !== '-' && masterMap[newCode]) {
                         targetItem['注文NO'] = masterMap[newCode].orderNo || targetItem['注文NO'] || '-';
                         targetItem['SKU'] = masterMap[newCode].sku || targetItem['SKU'] || '-';
-                        targetItem['仕入れ単価'] = masterMap[newCode].cost !== undefined ? masterMap[newCode].cost : (targetItem['仕入れ単価'] || 0);
+                        if (!targetItem['仕入れ単価'] || targetItem['仕入れ単価'] === 0) {
+                            targetItem['仕入れ単価'] = masterMap[newCode].cost || 0;
+                        }
                         if (masterMap[newCode].category) {
                             targetItem['手動種類'] = masterMap[newCode].category;
                         }
@@ -1466,7 +1475,7 @@
             document.getElementById('excludeModal').style.display = 'none';
         }
 
-        /* 販売履歴の固有キー生成関数（重複判定用） */
+        /* 販売履歴の重複判定用ユニークキー生成 */
         function getSalesUniqueKey(item) {
             if (item['商品ID'] && String(item['商品ID']).trim()) {
                 return 'ID_' + String(item['商品ID']).trim();
@@ -1480,12 +1489,12 @@
             return `KEY_${d}_${name}_${price}`.trim();
         }
 
-        /* 新規追加された販売履歴ポップアップ */
+        /* 新規追加された販売履歴ポップアップ表示 */
         function showNewSalesModal(newItems) {
             if (!newItems || newItems.length === 0) return;
             const summaryText = document.getElementById('newSalesSummaryText');
             if (summaryText) {
-                summaryText.innerText = `計 ${newItems.length}件 の新しい販売データが既存履歴に追加されました。`;
+                summaryText.innerText = `計 ${newItems.length}件 の新規販売データが既存履歴に追加されました。`;
             }
             const listEl = document.getElementById('newSalesModalList');
             if (listEl) {
@@ -1601,13 +1610,13 @@
                             const uploadedData = r.data || [];
                             const existingKeys = new Set(rawSales.map(item => getSalesUniqueKey(item)));
                             
-                            // 既存データに含まれていない新規販売項目のみ抽出
+                            // 既存の販売履歴に含まれていない新規販売行のみを抽出
                             newlyAddedSales = uploadedData.filter(item => {
                                 const key = getSalesUniqueKey(item);
                                 return key && !existingKeys.has(key);
                             });
 
-                            // 既存データを保持しつつ新規データのみ先頭に追加（マージ）
+                            // 既存の仕入れ単価データ等を損なわないよう、新規行のみを先頭に追加（既存データ完全保護）
                             if (newlyAddedSales.length > 0) {
                                 rawSales = [...newlyAddedSales, ...rawSales];
                                 localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
