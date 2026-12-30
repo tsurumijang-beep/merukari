@@ -850,6 +850,22 @@
         }
         .inv-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
         .inv-summary { display:flex; gap:14px; flex-wrap:wrap; font-size:0.85rem; font-weight:800; color:#1E40AF; margin:6px 0 2px; }
+        .cogs-card { background:linear-gradient(135deg,#F0F9FF 0%,#EFF6FF 100%); border:1.5px solid #93C5FD; border-radius:14px; padding:14px 16px; margin:12px 0; box-shadow:0 2px 6px rgba(30,64,175,0.08); }
+        .cogs-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+        .cogs-title { font-size:0.95rem; font-weight:900; color:#1E3A8A; }
+        .cogs-copy-btn { padding:6px 12px; border-radius:8px; border:1px solid #3B82F6; background:#FFFFFF; color:#1D4ED8; font-size:0.78rem; font-weight:800; cursor:pointer; }
+        .cogs-copy-btn:hover { background:#DBEAFE; }
+        .cogs-formula { display:flex; align-items:stretch; flex-wrap:wrap; gap:8px; }
+        .cogs-box { flex:1; min-width:140px; background:#FFFFFF; border:1px solid #BFDBFE; border-radius:10px; padding:10px 12px; text-align:right; }
+        .cogs-box.cogs-result { background:linear-gradient(135deg,#1D4ED8 0%,#1E40AF 100%); border-color:#1E3A8A; color:#FFFFFF; }
+        .cogs-box-label { font-size:0.74rem; font-weight:800; color:#475569; text-align:left; margin-bottom:4px; }
+        .cogs-box.cogs-result .cogs-box-label { color:#DBEAFE; }
+        .cogs-box-val { font-size:1.18rem; font-weight:900; color:#0F172A; }
+        .cogs-box.cogs-result .cogs-box-val { color:#FFFFFF; }
+        .cogs-box-sub { font-size:0.73rem; font-weight:700; color:#64748B; margin-top:2px; }
+        .cogs-box.cogs-result .cogs-box-sub { color:#BFDBFE; }
+        .cogs-op { display:flex; align-items:center; justify-content:center; font-size:1.2rem; font-weight:900; color:#1D4ED8; min-width:18px; }
+        .cogs-note { margin-top:10px; font-size:0.79rem; font-weight:700; color:#334155; line-height:1.6; }
         .inv-select, .inv-search { padding:7px 10px; border-radius:10px; border:1px solid #93C5FD; font-weight:700; background:#fff; }
         .bundle-input { width:150px; padding:6px 8px; border-radius:8px; border:1px solid #93C5FD; font-weight:700; }
         .use-select { padding:6px 8px; border-radius:8px; border:1px solid #93C5FD; font-weight:800; background:#fff; }
@@ -1161,6 +1177,7 @@
                     </div>
                 </div>
                 <div class="inv-summary" id="inventorySummary"></div>
+                <div id="cogsSummaryCard"></div>
                 <div class="inv-controls">
                     <label style="font-weight:900;color:#1E40AF;">表示
                         <select id="inventoryFilter" class="inv-select" onchange="renderInventoryPage()">
@@ -1921,11 +1938,125 @@
             XLSX.writeFile(wb, `メルカリ_重複在庫一覧_${new Date().toISOString().slice(0,10)}.xlsx`);
         }
 
+        function calculateCogsSummary(listedSet) {
+            const sumCost = arr => arr.reduce((a, i) => a + (parseInt(i.cost) || 0), 0);
+            const openingBiz = (openingInventory || []).filter(i => !i.excluded && i.useType !== '個人用');
+            const purchaseBiz = (newPurchases || []).filter(i => !i.excluded && i.useType !== '個人用');
+            const allItems = getInventoryItems();
+            const bizItems = allItems.filter(i => !i.excluded && i.useType !== '個人用');
+            const personalItems = allItems.filter(i => !i.excluded && i.useType === '個人用');
+
+            const endingListed = bizItems.filter(i => getInventoryStatus(i, listedSet) === '出品中');
+            const endingUnknown = bizItems.filter(i => getInventoryStatus(i, listedSet) === '出品待機（要確認）');
+            const endingAll = [...endingListed, ...endingUnknown];
+            const soldBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '販売済み');
+            const lostBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '紛失');
+            const disposedBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '廃棄');
+
+            const openingAmt = sumCost(openingBiz);
+            const purchaseAmt = sumCost(purchaseBiz);
+            const endingAmt = sumCost(endingAll);
+            const cogsAmt = openingAmt + purchaseAmt - endingAmt;
+            const lostDisposedCount = lostBiz.length + disposedBiz.length;
+            const lostDisposedAmt = sumCost(lostBiz) + sumCost(disposedBiz);
+
+            return {
+                openingCount: openingBiz.length, openingAmt,
+                purchaseCount: purchaseBiz.length, purchaseAmt,
+                endingCount: endingAll.length, endingAmt,
+                endingListedCount: endingListed.length, endingListedAmt: sumCost(endingListed),
+                endingUnknownCount: endingUnknown.length, endingUnknownAmt: sumCost(endingUnknown),
+                soldCount: soldBiz.length, soldAmt: sumCost(soldBiz),
+                lostCount: lostBiz.length, lostAmt: sumCost(lostBiz),
+                disposedCount: disposedBiz.length, disposedAmt: sumCost(disposedBiz),
+                lostDisposedCount, lostDisposedAmt,
+                personalCount: personalItems.length, personalAmt: sumCost(personalItems),
+                cogsAmt
+            };
+        }
+
+        function copyCogsSummary() {
+            syncSaleHistoryToOpening();
+            const c = calculateCogsSummary(getListedCodeSet());
+            const today = new Date().toISOString().slice(0, 10);
+            const lines = [
+                `【青色申告決算書用 売上原価・期末棚卸資産サマリー】（${today} 時点 / 事業用のみ）`,
+                `期首商品棚卸高: ¥${c.openingAmt.toLocaleString()}（${c.openingCount}件）`,
+                `当期商品仕入高: ¥${c.purchaseAmt.toLocaleString()}（${c.purchaseCount}件）`,
+                `期末商品棚卸高: ¥${c.endingAmt.toLocaleString()}（${c.endingCount}件）`,
+                `　└ 内訳: 出品中 ${c.endingListedCount}件（¥${c.endingListedAmt.toLocaleString()}） / 出品待機（要確認） ${c.endingUnknownCount}件（¥${c.endingUnknownAmt.toLocaleString()}）`,
+                `売上原価（期首＋仕入－期末）: ¥${c.cogsAmt.toLocaleString()}`,
+                `　└ 販売済み仕入原価: ${c.soldCount}件（¥${c.soldAmt.toLocaleString()}）`
+            ];
+            if (c.lostDisposedCount > 0) {
+                lines.push(`　└ 紛失・廃棄: ${c.lostDisposedCount}件（¥${c.lostDisposedAmt.toLocaleString()}：紛失 ${c.lostCount}件・廃棄 ${c.disposedCount}件）`);
+            }
+            if (c.personalCount > 0) {
+                lines.push(`※ 個人用（集計外）除外: ${c.personalCount}件（¥${c.personalAmt.toLocaleString()}）`);
+            }
+            const text = lines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => alert('決算書用の売上原価サマリーをコピーしました。')).catch(() => prompt('以下をコピーしてください', text));
+            } else {
+                prompt('以下をコピーしてください', text);
+            }
+        }
+
+        function renderCogsSummary(listedSet) {
+            const el = document.getElementById('cogsSummaryCard');
+            if (!el) return;
+            const c = calculateCogsSummary(listedSet);
+            if (c.openingCount === 0 && c.purchaseCount === 0) {
+                el.innerHTML = '';
+                return;
+            }
+            const notes = [
+                `期末内訳: 出品中 <strong>${c.endingListedCount.toLocaleString()}件</strong>（¥${c.endingListedAmt.toLocaleString()}） ＋ 出品待機（要確認） <strong>${c.endingUnknownCount.toLocaleString()}件</strong>（¥${c.endingUnknownAmt.toLocaleString()}）`,
+                `販売済み商品の仕入原価: <strong>${c.soldCount.toLocaleString()}件</strong>（¥${c.soldAmt.toLocaleString()}）${c.lostDisposedCount > 0 ? ` ／ 紛失・廃棄: <strong>${c.lostDisposedCount.toLocaleString()}件</strong>（¥${c.lostDisposedAmt.toLocaleString()}）` : ''}`
+            ];
+            if (c.personalCount > 0) {
+                notes.push(`※ 個人用（集計外）${c.personalCount.toLocaleString()}件（¥${c.personalAmt.toLocaleString()}）は事業用の売上原価計算から除外済みです。`);
+            }
+            el.innerHTML = `<div class="cogs-card">
+                <div class="cogs-header">
+                    <div class="cogs-title">🧾 青色申告決算書用：期末棚卸資産 ＆ 売上原価（事業用・原価ベース自動計算）</div>
+                    <button type="button" class="cogs-copy-btn" onclick="copyCogsSummary()">📋 決算書用テキストコピー</button>
+                </div>
+                <div class="cogs-formula">
+                    <div class="cogs-box">
+                        <div class="cogs-box-label">期首商品棚卸高</div>
+                        <div class="cogs-box-val">¥${c.openingAmt.toLocaleString()}</div>
+                        <div class="cogs-box-sub">${c.openingCount.toLocaleString()}件</div>
+                    </div>
+                    <div class="cogs-op">＋</div>
+                    <div class="cogs-box">
+                        <div class="cogs-box-label">当期商品仕入高（新規購入）</div>
+                        <div class="cogs-box-val">¥${c.purchaseAmt.toLocaleString()}</div>
+                        <div class="cogs-box-sub">${c.purchaseCount.toLocaleString()}件</div>
+                    </div>
+                    <div class="cogs-op">－</div>
+                    <div class="cogs-box">
+                        <div class="cogs-box-label">期末商品棚卸高（繰越在庫）</div>
+                        <div class="cogs-box-val">¥${c.endingAmt.toLocaleString()}</div>
+                        <div class="cogs-box-sub">${c.endingCount.toLocaleString()}件</div>
+                    </div>
+                    <div class="cogs-op">＝</div>
+                    <div class="cogs-box cogs-result">
+                        <div class="cogs-box-label">売上原価（自動計算）</div>
+                        <div class="cogs-box-val">¥${c.cogsAmt.toLocaleString()}</div>
+                        <div class="cogs-box-sub">期首 ＋ 仕入 － 期末</div>
+                    </div>
+                </div>
+                <div class="cogs-note">${notes.join('<br>')}</div>
+            </div>`;
+        }
+
         function renderInventoryPage() {
             const tableEl = document.getElementById('inventoryTable');
             if (!tableEl) return;
             syncSaleHistoryToOpening();
             const listedSet = getListedCodeSet();
+            renderCogsSummary(listedSet);
             const allItems = getInventoryItems();
             const target = allItems.filter(i => !i.excluded);
             const openingTarget = (openingInventory || []).filter(i => !i.excluded);
@@ -3204,6 +3335,17 @@
                     }
                 }
                 ws2.columns.forEach(c => { c.width = 18; });
+                const cogs = calculateCogsSummary(getListedCodeSet());
+                const wsCogs = wb2.addWorksheet('売上原価サマリー');
+                wsCogs.addRow(['項目', '件数', '金額（円）', '備考']);
+                wsCogs.addRow(['期首商品棚卸高', cogs.openingCount, cogs.openingAmt, '期首在庫（事業用・対象のみ）']);
+                wsCogs.addRow(['当期商品仕入高', cogs.purchaseCount, cogs.purchaseAmt, '新規購入登録（事業用）']);
+                wsCogs.addRow(['期末商品棚卸高', cogs.endingCount, cogs.endingAmt, `出品中 ${cogs.endingListedCount}件(¥${cogs.endingListedAmt.toLocaleString()}) / 出品待機 ${cogs.endingUnknownCount}件(¥${cogs.endingUnknownAmt.toLocaleString()})`]);
+                wsCogs.addRow(['売上原価（期首＋仕入－期末）', '', cogs.cogsAmt, '青色申告決算書 売上原価']);
+                wsCogs.addRow(['（参考）販売済み仕入原価', cogs.soldCount, cogs.soldAmt, '販売済み商品の原価合計']);
+                wsCogs.addRow(['（参考）紛失・廃棄', cogs.lostDisposedCount, cogs.lostDisposedAmt, `紛失 ${cogs.lostCount}件 / 廃棄 ${cogs.disposedCount}件`]);
+                wsCogs.addRow(['（除外）個人用在庫', cogs.personalCount, cogs.personalAmt, '事業用の売上原価計算から除外']);
+                wsCogs.columns = [{ width: 30 }, { width: 12 }, { width: 16 }, { width: 42 }];
                 wb2.xlsx.writeBuffer().then(buffer => {
                     const blob = new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
                     const a = document.createElement('a');
@@ -3216,6 +3358,19 @@
             const worksheet = XLSX.utils.json_to_sheet(exportData);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
+            if (type === 'inventoryCheck') {
+                const cogs = calculateCogsSummary(getListedCodeSet());
+                const cogsRows = [
+                    { '項目': '期首商品棚卸高', '件数': cogs.openingCount, '金額（円）': cogs.openingAmt, '備考': '期首在庫（事業用・対象のみ）' },
+                    { '項目': '当期商品仕入高', '件数': cogs.purchaseCount, '金額（円）': cogs.purchaseAmt, '備考': '新規購入登録（事業用）' },
+                    { '項目': '期末商品棚卸高', '件数': cogs.endingCount, '金額（円）': cogs.endingAmt, '備考': `出品中 ${cogs.endingListedCount}件 / 出品待機 ${cogs.endingUnknownCount}件` },
+                    { '項目': '売上原価（期首＋仕入－期末）', '件数': '', '金額（円）': cogs.cogsAmt, '備考': '青色申告決算書 売上原価' },
+                    { '項目': '（参考）販売済み仕入原価', '件数': cogs.soldCount, '金額（円）': cogs.soldAmt, '備考': '販売済み商品の原価合計' },
+                    { '項目': '（参考）紛失・廃棄', '件数': cogs.lostDisposedCount, '金額（円）': cogs.lostDisposedAmt, '備考': `紛失 ${cogs.lostCount}件 / 廃棄 ${cogs.disposedCount}件` },
+                    { '項目': '（除外）個人用在庫', '件数': cogs.personalCount, '金額（円）': cogs.personalAmt, '備考': '事業用の売上原価計算から除外' }
+                ];
+                XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(cogsRows), '売上原価サマリー');
+            }
             XLSX.writeFile(workbook, fileName);
         }
     </script>
