@@ -893,6 +893,9 @@
         .page-io .upload-label { font-size:0.8rem; padding:8px 12px; }
         .upload-label-listing { background:linear-gradient(180deg,#FEF9C3 0%,#FDE68A 100%) !important; color:#713F12 !important; }
         .upload-label-sales { background:linear-gradient(180deg,#FCE7F3 0%,#F9A8D4 100%) !important; color:#831843 !important; }
+        .summary-table { width:100%; border-collapse:collapse; font-size:0.85rem; margin:6px 0; }
+        .summary-table th { background:#DBEAFE; color:#1E40AF; padding:7px 10px; text-align:left; white-space:nowrap; border:1px solid #BFDBFE; }
+        .summary-table td { background:#fff; color:#1E293B; padding:7px 10px; font-weight:800; border:1px solid #BFDBFE; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -1149,8 +1152,9 @@
                         <label for="costExcel" class="upload-label upload-label-cost">⬆ 期首在庫 Excel</label>
                         <input type="file" id="costExcel" accept=".xlsx, .xls">
                         <span id="cost-status" class="file-status">保存データを表示中</span>
-                        <button class="nav-export-btn" onclick="exportToExcel('opening')">⬇ 期首在庫 Excel</button>
                         <button class="nav-export-btn" onclick="exportToExcel('inventoryCheck')">⬇ 年末棚卸 Excel</button>
+                        <label for="inventoryResultExcel" class="upload-label">⬆ 年末棚卸結果 Excel</label>
+                        <input type="file" id="inventoryResultExcel" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importInventoryResult(event)">
                         <button class="nav-export-btn" onclick="exportNextOpeningInventory()">⬇ 翌期首在庫 Excel</button>
                     </div>
                 </div>
@@ -1228,6 +1232,7 @@
         let masterMap = JSON.parse(localStorage.getItem('mercari_master_map')) || {};
         let openingInventory = JSON.parse(localStorage.getItem('mercari_opening_inventory')) || [];
         let inventoryChecks = JSON.parse(localStorage.getItem('mercari_inventory_checks')) || {};
+        let inventoryAdjustments = JSON.parse(localStorage.getItem('mercari_inventory_adjustments')) || {};
         let manualSaleMeta = JSON.parse(localStorage.getItem('mercari_manual_sale_meta')) || {};
         let newPurchases = JSON.parse(localStorage.getItem('mercari_new_purchases')) || [];
         let selectedCategories = []; 
@@ -1743,15 +1748,26 @@
 
         function getListedCodeSet() {
             const set = new Set();
+            const listingUrls = new Set();
+            const listingTitles = new Set();
             (rawListing || []).forEach(item => {
-                const c = normalizeCode(item['管理番号']);
+                const c = normalizeCode(item['メルカリ管理番号'] || item['管理番号'] || extractStockCode(item['商品名']));
                 if (c !== '-') set.add(c);
+                if (item['商品URL']) listingUrls.add(String(item['商品URL']).trim());
+                if (item['商品名']) listingTitles.add(String(item['商品名']).trim());
+            });
+            getInventoryItems().forEach(item => {
+                if ((item.url && listingUrls.has(String(item.url).trim())) || (item.title && listingTitles.has(String(item.title).trim()))) {
+                    set.add(normalizeCode(item.code));
+                }
             });
             return set;
         }
 
         function getInventoryStatus(item, listedSet) {
             if (item.excluded) return '期首対象外';
+            const adj = inventoryAdjustments[item.id] || inventoryAdjustments[normalizeCode(item.code)];
+            if (adj === '紛失' || adj === '廃棄') return adj;
             if (item.saleHistory && item.saleHistory.length > 0) return '販売済み';
             if (listedSet.has(normalizeCode(item.code))) return '出品中';
             return '出品待機（要確認）';
@@ -1768,7 +1784,7 @@
             syncSaleHistoryToOpening();
             const listedSet = getListedCodeSet();
             const rows = getInventoryItems()
-                .filter(item => !item.excluded && getInventoryStatus(item, listedSet) !== '販売済み')
+                .filter(item => !item.excluded && !['販売済み','紛失','廃棄'].includes(getInventoryStatus(item, listedSet)))
                 .map(item => ({
                     'NO': '',
                     'フリマNO': item.code,
@@ -1793,6 +1809,42 @@
             alert(`翌期首在庫 ${rows.length}件をExcelに出力しました。\n翌年は左の「期首在庫・仕入れ単価 Excel」でこのファイルを読み込んでください。`);
         }
 
+        function setInventoryAdjustment(id, code, value) {
+            if (value) inventoryAdjustments[id] = value; else delete inventoryAdjustments[id];
+            if (value === '確認済み') inventoryChecks[id] = new Date().toISOString();
+            localStorage.setItem('mercari_inventory_adjustments', JSON.stringify(inventoryAdjustments));
+            localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
+            renderInventoryPage();
+        }
+        function importInventoryResult(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array' });
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
+                    const headers = rows.length ? Object.keys(rows[0]) : [];
+                    if (!headers.includes('管理番号') || !(headers.includes('棚卸結果') || headers.includes('調整区分'))) { formatError(file,'年末棚卸結果 Excel（管理番号・棚卸結果列あり）'); event.target.value=''; return; }
+                    const byCode = {};
+                    getInventoryItems().forEach(item => { byCode[normalizeCode(item.code)] = item; });
+                    let applied = 0, skipped = 0;
+                    rows.forEach(r => {
+                        const item = byCode[normalizeCode(r['管理番号'])];
+                        const result = String(r['棚卸結果'] || r['調整区分'] || '').trim();
+                        if (!item || !['確認済み','紛失','廃棄',''].includes(result)) { skipped++; return; }
+                        if (result) inventoryAdjustments[item.id] = result; else delete inventoryAdjustments[item.id];
+                        if (result === '確認済み') inventoryChecks[item.id] = new Date().toISOString();
+                        applied++;
+                    });
+                    localStorage.setItem('mercari_inventory_adjustments', JSON.stringify(inventoryAdjustments));
+                    localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
+                    updateAllUI();
+                    alert(`✅ 年末棚卸結果を一括反映しました。\n反映 ${applied}件 / スキップ ${skipped}件`);
+                } catch(err) { formatError(file,'年末棚卸結果 Excel'); }
+                event.target.value='';
+            };
+            reader.readAsArrayBuffer(file);
+        }
         function getDuplicateGroups() {
             syncSaleHistoryToOpening();
             const listedSet = getListedCodeSet();
@@ -1879,14 +1931,20 @@
             const listed = target.filter(i => getInventoryStatus(i, listedSet) === '出品中');
             const unknown = target.filter(i => getInventoryStatus(i, listedSet) === '出品待機（要確認）');
             const checked = target.filter(i => inventoryChecks[i.id]);
+            const lost = target.filter(i => getInventoryStatus(i, listedSet) === '紛失');
+            const disposed = target.filter(i => getInventoryStatus(i, listedSet) === '廃棄');
             const sumCost = arr => arr.reduce((a, i) => a + (parseInt(i.cost) || 0), 0);
             const bizSales = (rawSales || []).filter(s => getSaleUseType(s) === '事業用');
             const personalSales = (rawSales || []).filter(s => getSaleUseType(s) === '個人用');
             const summaryEl = document.getElementById('inventorySummary');
             if (summaryEl) {
                 summaryEl.innerHTML = allItems.length === 0
-                    ? '<span>期首在庫が未読込です。左の「期首在庫・仕入れ単価 Excel」からフリマNO列のあるExcelを読み込んでください。</span>'
-                    : `<span>期首在庫 ${openingTarget.length.toLocaleString()}件 / ¥${sumCost(openingTarget).toLocaleString()}</span><span>新規購入 ${newTarget.length.toLocaleString()}件 / ¥${sumCost(newTarget).toLocaleString()}</span><span>棚卸対象 ${target.length.toLocaleString()}件 / ¥${sumCost(target).toLocaleString()}</span><span>出品中 ${listed.length}件</span><span>販売済み ${sold.length}件</span><span>出品待機（要確認） ${unknown.length}件 / ¥${sumCost(unknown).toLocaleString()}</span><span>チェック済み ${checked.length}/${target.length}件</span><span>期首対象外 ${excluded.length}件</span><span>販売 事業用 ${bizSales.length}件・個人用（集計外） ${personalSales.length}件 / ¥${personalSales.reduce((a,s)=>a+parseMoney(s['商品代金']),0).toLocaleString()}</span>`;
+                    ? '<span>期首在庫が未読込です。⬆ 期首在庫 Excel から読み込んでください。</span>'
+                    : `<table class="summary-table">
+                        <tr><th>期首在庫</th><td>${openingTarget.length.toLocaleString()}件 / ¥${sumCost(openingTarget).toLocaleString()}</td><th>新規購入</th><td>${newTarget.length.toLocaleString()}件 / ¥${sumCost(newTarget).toLocaleString()}</td><th>棚卸対象</th><td>${target.length.toLocaleString()}件 / ¥${sumCost(target).toLocaleString()}</td></tr>
+                        <tr><th>出品中</th><td>${listed.length}件</td><th>販売済み</th><td>${sold.length}件</td><th>出品待機（要確認）</th><td>${unknown.length}件 / ¥${sumCost(unknown).toLocaleString()}</td></tr>
+                        <tr><th>チェック済み</th><td>${checked.length}/${target.length}件（紛失 ${lost.length}件・廃棄 ${disposed.length}件）</td><th>期首対象外</th><td>${excluded.length}件</td><th>販売</th><td>事業用 ${bizSales.length}件・個人用（集計外） ${personalSales.length}件 / ¥${personalSales.reduce((a,s)=>a+parseMoney(s['商品代金']),0).toLocaleString()}</td></tr>
+                    </table>`;
             }
             const badge = document.getElementById('badge-inventory-count');
             if (badge) badge.innerText = `期首 ${target.length.toLocaleString()} 件`;
@@ -1902,12 +1960,12 @@
             else if (filter === 'unknown') rows = rows.filter(r => r.status === '出品待機（要確認）');
             else if (filter === 'excluded') rows = rows.filter(r => r.item.excluded);
             if (keyword) rows = rows.filter(r => [r.item.code, r.item.category, r.item.title, r.item.sku, r.item.orderNo].join(' ').toLowerCase().includes(keyword));
-            let h = `<table><thead><tr><th>確認</th><th>区分</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>状態</th><th>販売履歴</th><th>商品名</th></tr></thead><tbody>`;
+            let h = `<table><thead><tr><th>棚卸結果</th><th>区分</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>状態</th><th>販売履歴</th><th>商品名</th></tr></thead><tbody>`;
             rows.forEach(({item, status}) => {
                 const saleText = (item.saleHistory || []).map(s => `${String(s.date).slice(0,10)} ¥${Number(s.price).toLocaleString()}（${s.useType}${s.bundle ? '・まとめ' : ''}）`).join('<br>');
                 const cls = status === '販売済み' ? 'status-sold' : (status === '出品中' ? 'status-listed' : 'status-unknown');
                 h += `<tr>
-                    <td style="text-align:center;"><input type="checkbox" class="inv-check" ${inventoryChecks[item.id] ? 'checked' : ''} onchange="toggleInventoryCheck('${escapeHtml(item.id)}', this.checked)"></td>
+                    <td><select class="use-select" onchange="setInventoryAdjustment('${escapeHtml(item.id)}','${escapeHtml(item.code)}',this.value)">${['','確認済み','紛失','廃棄'].map(v=>`<option value="${v}" ${(inventoryAdjustments[item.id]||'')===v?'selected':''}>${v||'未入力'}</option>`).join('')}</select></td>
                     <td>${escapeHtml(item.source || '期首在庫')}${item.useType === '個人用' ? '<span class="personal-badge">個人用・集計外</span>' : ''}</td>
                     <td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td>
                     <td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td>
@@ -1946,6 +2004,7 @@
             const listedSet = getListedCodeSet();
             return getInventoryItems().filter(i => !i.excluded).map(item => ({
                 '確認': inventoryChecks[item.id] ? '済' : '',
+                '棚卸結果': inventoryAdjustments[item.id] || '',
                 '区分': item.source || '期首在庫',
                 '購入日': item.purchaseDate || '',
                 '管理番号': item.code,
@@ -2305,7 +2364,7 @@
 
         function exportData() {
             syncSaleHistoryToOpening();
-            const data = { listing: rawListing, sales: rawSales, master: masterMap, openingInventory: openingInventory, inventoryChecks: inventoryChecks, manualSaleMeta: manualSaleMeta, newPurchases: newPurchases };
+            const data = { listing: rawListing, sales: rawSales, master: masterMap, openingInventory: openingInventory, inventoryChecks: inventoryChecks, inventoryAdjustments: inventoryAdjustments, manualSaleMeta: manualSaleMeta, newPurchases: newPurchases };
             const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -2328,6 +2387,7 @@
                         if(imported.master) masterMap = { ...masterMap, ...imported.master };
                         if(imported.openingInventory) openingInventory = imported.openingInventory;
                         if(imported.inventoryChecks) inventoryChecks = imported.inventoryChecks;
+                        if(imported.inventoryAdjustments) inventoryAdjustments = imported.inventoryAdjustments;
                         if(imported.manualSaleMeta) manualSaleMeta = { ...manualSaleMeta, ...imported.manualSaleMeta };
                         if(imported.newPurchases) newPurchases = imported.newPurchases;
                         applyMasterData();
@@ -2337,6 +2397,7 @@
                         localStorage.setItem('mercari_master_map', JSON.stringify(masterMap));
                         localStorage.setItem('mercari_opening_inventory', JSON.stringify(openingInventory));
                         localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
+                        localStorage.setItem('mercari_inventory_adjustments', JSON.stringify(inventoryAdjustments));
                         localStorage.setItem('mercari_manual_sale_meta', JSON.stringify(manualSaleMeta));
                         localStorage.setItem('mercari_new_purchases', JSON.stringify(newPurchases));
                         updateAllUI();
@@ -3125,6 +3186,20 @@
             }
 
             const worksheet = XLSX.utils.json_to_sheet(exportData);
+            if (type === 'inventoryCheck' && exportData.length) {
+                const headers = Object.keys(exportData[0]);
+                const col = headers.indexOf('棚卸結果');
+                if (col >= 0) {
+                    const colLetter = XLSX.utils.encode_col(col);
+                    worksheet['!dataValidations'] = [{
+                        sqref: `${colLetter}2:${colLetter}${exportData.length + 1}`,
+                        type: 'list',
+                        allowBlank: true,
+                        showDropDown: false,
+                        formula1: '"確認済み,紛失,廃棄"'
+                    }];
+                }
+            }
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
             XLSX.writeFile(workbook, fileName);
