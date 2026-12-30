@@ -863,6 +863,25 @@
         .purchase-form label { font-size:0.8rem; font-weight:900; color:#1E40AF; display:flex; flex-direction:column; gap:4px; }
         .purchase-form input, .purchase-form select { padding:8px 10px; border-radius:10px; border:1px solid #93C5FD; font-weight:700; background:#fff; }
         .purchase-wide { grid-column:span 2; }
+        .page-search-bar { display:flex; justify-content:flex-end; margin:8px 0; }
+        .page-search-bar input { width:280px; max-width:100%; padding:8px 12px; border-radius:10px; border:1px solid #93C5FD; font-weight:800; }
+        #salesListTable { overflow-x:hidden; }
+        #salesListTable table { width:100%; table-layout:fixed; font-size:0.8rem; }
+        #salesListTable th, #salesListTable td { padding:6px 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #salesListTable th:nth-child(1), #salesListTable td:nth-child(1) { width:86px; }
+        #salesListTable th:nth-child(2), #salesListTable td:nth-child(2) { width:54px; }
+        #salesListTable th:nth-child(3), #salesListTable td:nth-child(3) { width:104px; }
+        #salesListTable th:nth-child(4), #salesListTable td:nth-child(4) { width:128px; }
+        #salesListTable th:nth-child(5), #salesListTable td:nth-child(5) { width:190px; }
+        #salesListTable th:nth-child(6), #salesListTable td:nth-child(6) { width:58px; }
+        #salesListTable th:nth-child(7), #salesListTable td:nth-child(7) { width:70px; }
+        #salesListTable th:nth-child(8), #salesListTable td:nth-child(8) { width:58px; }
+        #salesListTable th:nth-child(9), #salesListTable td:nth-child(9) { width:62px; }
+        #salesListTable th:nth-child(10), #salesListTable td:nth-child(10) { width:66px; }
+        #salesListTable th:nth-child(11), #salesListTable td:nth-child(11) { width:78px; }
+        #salesListTable th:nth-child(12), #salesListTable td:nth-child(12) { width:132px; }
+        #salesListTable .bundle-input { width:100%; min-width:0; box-sizing:border-box; }
+        #salesListTable .use-select { width:100%; min-width:0; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -1068,7 +1087,7 @@
                     <!-- 🔍 상품명 간이 검색 기능 -->
                     <label style="font-size:0.82rem; font-weight:900; color:#1E40AF; display:flex; align-items:center; gap:6px;">
                         🔍 検索: 
-                        <input type="text" id="stockSearchKeyword" class="search-input-field" placeholder="商品名キーワード検索" oninput="rebuildTables()">
+                        <input type="text" id="stockSearchKeyword" class="search-input-field" placeholder="管理番号・注文NO・SKU・商品名検索" oninput="rebuildTables()">
                     </label>
                 </div>
                 <div id="allStockTable"></div>
@@ -1096,6 +1115,7 @@
                     </div>
                     <button class="excel-down-btn" onclick="exportToExcel('salesList')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
+                <div class="page-search-bar"><input type="text" id="salesSearchKeyword" placeholder="🔍 管理番号・注文NO・SKU・商品名検索" oninput="rebuildTables()"></div>
                 <div id="salesListTable"></div>
             </div>
         </div>        
@@ -1108,6 +1128,7 @@
                     </div>
                     <button class="excel-down-btn" onclick="exportToExcel('resale')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
+                <div class="page-search-bar"><input type="text" id="resaleSearchKeyword" placeholder="🔍 管理番号・SKU・商品名検索" oninput="rebuildTables()"></div>
                 <div id="resaleTable"></div>
             </div>
         </div>    
@@ -1170,6 +1191,7 @@
                 </div>
                 <button class="menu-btn run-btn" style="max-width:280px;" onclick="registerNewPurchase()">＋ 新規購入を登録</button>
                 <div class="inv-summary" id="newPurchaseSummary"></div>
+                <div class="page-search-bar"><input type="text" id="newPurchaseSearchKeyword" placeholder="🔍 管理番号・注文NO・SKU・商品名検索" oninput="renderNewPurchasePage()"></div>
                 <div id="newPurchaseTable"></div>
             </div>
         </div>
@@ -1471,7 +1493,7 @@
             (rawListing || []).forEach(i => scan(i['管理番号']));
             (rawSales || []).forEach(i => scan(i['管理番号']));
             (newPurchases || []).forEach(i => scan(i.code));
-            return String(max + 1).padStart(4, '0');
+            return String(Math.max(2000, max + 1)).padStart(4, '0');
         }
 
         function saveNewPurchases() {
@@ -1618,8 +1640,10 @@
             if (badge) badge.innerText = `全 ${(newPurchases || []).length.toLocaleString()} 件`;
             const menu = document.getElementById('menu-new-purchase-count');
             if (menu) menu.innerText = `${(newPurchases || []).length}件`;
+            const npKeyword = (document.getElementById('newPurchaseSearchKeyword') || {}).value ? document.getElementById('newPurchaseSearchKeyword').value.trim().toLowerCase() : '';
+            const npRows = npKeyword ? (newPurchases || []).filter(item => [item.code, item.orderNo, item.sku, item.title, item.category].join(' ').toLowerCase().includes(npKeyword)) : (newPurchases || []);
             let h = `<table><thead><tr><th>購入日</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>販売予定価格</th><th>用途</th><th>商品名</th><th>削除</th></tr></thead><tbody>`;
-            (newPurchases || []).forEach(item => {
+            npRows.forEach(item => {
                 h += `<tr class="${item.useType === '個人用' ? 'personal-sale-row' : ''}"><td>${escapeHtml(item.purchaseDate || '-')}</td><td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td><td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td><td style="font-family:monospace;">${escapeHtml(item.sku || '-')}</td><td>${escapeHtml(item.category || '-')}</td><td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td><td>¥${(parseInt(item.price)||0).toLocaleString()}</td><td>${escapeHtml(item.useType || '事業用')}${item.useType === '個人用' ? '<span class="personal-badge">集計外</span>' : ''}</td><td>${linkedTitle(item)}</td><td><button class="delete-btn" onclick="deleteNewPurchase('${escapeHtml(item.id)}')">削除</button></td></tr>`;
             });
             tableEl.innerHTML = h + '</tbody></table>';
@@ -2580,10 +2604,7 @@
                 const searchKeywordInput = document.getElementById('stockSearchKeyword');
                 const searchKeyword = searchKeywordInput ? searchKeywordInput.value.trim().toLowerCase() : '';
                 if (searchKeyword !== '') {
-                    filteredListing = filteredListing.filter(d => {
-                        const name = String(d['商品名'] || '').toLowerCase();
-                        return name.includes(searchKeyword);
-                    });
+                    filteredListing = filteredListing.filter(d => [d['管理番号'], d['注文NO'], d['SKU'], d['商品名'], d['種類']].join(' ').toLowerCase().includes(searchKeyword));
                 }
 
                 // 📌 SKU 중복 카운팅 계산 (SKU가 유효하고 2개 이상 중복 존재 여부 확인)
@@ -2691,7 +2712,9 @@
                 if (badgeStock) badgeStock.innerText = `表示 ${dataA.length.toLocaleString()} / 全 ${rawListing.length.toLocaleString()} 件`;
 
                 // 販売品一覧
-                let dataS = sortTableData(rawSales, sortState.salesList.key, sortState.salesList.dir);            
+                const salesKeyword = (document.getElementById('salesSearchKeyword') || {}).value ? document.getElementById('salesSearchKeyword').value.trim().toLowerCase() : '';
+                const filteredSales = salesKeyword ? rawSales.filter(d => [d['管理番号'], d['注文NO'], d['SKU'], d['商品名'], (Array.isArray(d['まとめ管理番号']) ? d['まとめ管理番号'].join(' ') : d['まとめ管理番号'])].join(' ').toLowerCase().includes(salesKeyword)) : rawSales;
+                let dataS = sortTableData(filteredSales, sortState.salesList.key, sortState.salesList.dir);            
                 let hS = `<table><thead><tr>
                     <th class="${getCls('salesList','購入完了日')}" onclick="triggerSort('salesList','購入完了日')">完了日</th>
                     <th>管理番号</th>
@@ -2722,7 +2745,7 @@
                     const bundleText = (Array.isArray(d['まとめ管理番号']) ? d['まとめ管理番号'] : []).join(', ');
 
                     hS += `<tr class="${useType === '個人用' ? 'personal-sale-row' : ''}">
-                        <td>${d['購入完了日']||'-'}${useType === '個人用' ? '<span class="personal-badge">個人用・集計外</span>' : ''}</td>
+                        <td title="${escapeHtml(d['購入完了日']||'')}">${String(d['購入完了日']||'-').slice(0,10)}${useType === '個人用' ? '<span class="personal-badge">個人用</span>' : ''}</td>
                         <td class="editable-cell" ondblclick="enableEditField(this, 'sales', '${rowKey}', '管理番号')" title="✏️ ダブルクリックで編集" style="font-weight:bold; color:${code === '-' ? '#94A3B8' : '#0284C7'};">
                             ${code}
                         </td>
@@ -2757,6 +2780,8 @@
                     elapsed: Math.ceil(Math.abs(today - new Date(d['出品日時']))/(1000*60*60*24))
                 }));            
 
+                const resaleKeyword = (document.getElementById('resaleSearchKeyword') || {}).value ? document.getElementById('resaleSearchKeyword').value.trim().toLowerCase() : '';
+                if (resaleKeyword) dataR = dataR.filter(d => [d['管理番号'], d['SKU'], d['商品名']].join(' ').toLowerCase().includes(resaleKeyword));
                 const mResale = document.getElementById('menu-resale-count');
                 if (mResale) mResale.innerText = `${dataR.length}件`;
                 const bResale = document.getElementById('badge-resale-count');
