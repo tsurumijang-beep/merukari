@@ -897,6 +897,7 @@
         .summary-table { width:100%; border-collapse:collapse; font-size:0.85rem; margin:6px 0; }
         .summary-table th { background:#DBEAFE; color:#1E40AF; padding:7px 10px; text-align:left; white-space:nowrap; border:1px solid #BFDBFE; }
         .summary-table td { background:#fff; color:#1E293B; padding:7px 10px; font-weight:800; border:1px solid #BFDBFE; }
+        tr.pastel-row td { background:var(--pastel-bg) !important; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -1894,7 +1895,7 @@
                 items.forEach((item,idx) => {
                     const cls = item.status === '出品中' ? 'status-listed' : 'status-unknown';
                     const title = item.url ? `<a href="${item.url}" target="_blank" class="prod-link">${escapeHtml(item.title||'')}</a>` : escapeHtml(item.title||'');
-                    h += `<tr style="background:${bg};">
+                    h += `<tr class="pastel-row" style="--pastel-bg:${bg};">
                         <td style="font-family:monospace;font-weight:900;">${idx===0?escapeHtml(sku):''}</td>
                         <td style="font-weight:900;color:#C2410C;">${idx===0?items.length+'件':''}</td>
                         <td class="${cls}">${item.status}</td>
