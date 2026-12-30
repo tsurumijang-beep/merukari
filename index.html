@@ -891,6 +891,8 @@
         .nav-export-btn { padding:7px 8px; border:1px solid #93C5FD; border-radius:10px; background:#EFF6FF; color:#1E40AF; font-size:0.76rem; font-weight:900; cursor:pointer; text-align:left; }
         .page-io { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
         .page-io .upload-label { font-size:0.8rem; padding:8px 12px; }
+        .upload-label-listing { background:linear-gradient(180deg,#FEF9C3 0%,#FDE68A 100%) !important; color:#713F12 !important; }
+        .upload-label-sales { background:linear-gradient(180deg,#FCE7F3 0%,#F9A8D4 100%) !important; color:#831843 !important; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -932,7 +934,7 @@
         <div class="nav-group">
             <button class="menu-btn" onclick="showPage('allStockPage')"><span>全在庫一覧</span><span id="menu-stock-count" class="menu-count">0</span></button>
             <div class="nav-io">
-                <label for="listingCsv" class="upload-label">⬆ 在庫一覧 CSV</label>
+                <label for="listingCsv" class="upload-label upload-label-listing">⬆ 在庫一覧 CSV</label>
                 <input type="file" id="listingCsv" accept=".csv">
                 <div id="listing-status" class="file-status">保存データを表示中</div>
             </div>
@@ -940,7 +942,7 @@
         <div class="nav-group">
             <button class="menu-btn" onclick="showPage('salesListPage')"><span>販売品一覧</span><span id="menu-sales-count" class="menu-count">0</span></button>
             <div class="nav-io">
-                <label for="salesCsv" class="upload-label">⬆ 販売履歴 CSV</label>
+                <label for="salesCsv" class="upload-label upload-label-sales">⬆ 販売履歴 CSV</label>
                 <input type="file" id="salesCsv" accept=".csv">
                 <div id="sales-status" class="file-status">保存データを表示中</div>
             </div>
@@ -948,11 +950,6 @@
         <button class="menu-btn" onclick="showPage('resalePage')"><span>再出品予定</span><span id="menu-resale-count" class="menu-count">0</span></button>
         <div class="nav-group">
             <button class="menu-btn" onclick="showPage('inventoryPage')"><span>期首在庫・年末棚卸</span><span id="menu-inventory-count" class="menu-count">0</span></button>
-            <div class="nav-io">
-                <label for="costExcel" class="upload-label upload-label-cost">⬆ 期首在庫 Excel</label>
-                <input type="file" id="costExcel" accept=".xlsx, .xls">
-                <div id="cost-status" class="file-status">保存データを表示中</div>
-            </div>
         </div>
         <button class="menu-btn" onclick="showPage('newPurchasePage')"><span>新規購入登録</span><span id="menu-new-purchase-count" class="menu-count">0</span></button>
         <hr>
@@ -1148,6 +1145,9 @@
                         <span class="table-count-badge" id="badge-inventory-count">全 0 件</span>
                     </div>
                     <div class="page-io">
+                        <label for="costExcel" class="upload-label upload-label-cost">⬆ 期首在庫 Excel</label>
+                        <input type="file" id="costExcel" accept=".xlsx, .xls">
+                        <span id="cost-status" class="file-status">保存データを表示中</span>
                         <button class="nav-export-btn" onclick="exportToExcel('opening')">⬇ 期首在庫 Excel</button>
                         <button class="nav-export-btn" onclick="exportToExcel('inventoryCheck')">⬇ 年末棚卸 Excel</button>
                         <button class="nav-export-btn" onclick="exportNextOpeningInventory()">⬇ 翌期首在庫 Excel</button>
