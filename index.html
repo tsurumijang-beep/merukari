@@ -947,7 +947,7 @@
                 <div id="sales-status" class="file-status">保存データを表示中</div>
             </div>
         </div>
-        <button class="menu-btn" onclick="showPage('resalePage')"><span>再出品予定</span><span id="menu-resale-count" class="menu-count">0</span></button>
+        <button class="menu-btn" onclick="showPage('duplicatePage')"><span>重複在庫一覧</span><span id="menu-duplicate-count" class="menu-count">0</span></button>
         <div class="nav-group">
             <button class="menu-btn" onclick="showPage('inventoryPage')"><span>期首在庫・年末棚卸</span><span id="menu-inventory-count" class="menu-count">0</span></button>
         </div>
@@ -1124,19 +1124,20 @@
                 <div id="salesListTable"></div>
             </div>
         </div>        
-        <div id="resalePage" class="page-content">
+        <div id="duplicatePage" class="page-content">
             <div class="table-card">
                 <div class="table-header-flex">
                     <div class="table-header-left">
-                        <h3>再出品予定リスト</h3>
-                        <span class="table-count-badge" id="badge-resale-count">全 0 件</span>
+                        <h3>重複在庫一覧（同一SKU）</h3>
+                        <span class="table-count-badge" id="badge-duplicate-count">全 0 種類</span>
                     </div>
-                    <div class="page-io"><button class="nav-export-btn" onclick="exportToExcel('resale')">⬇ 再出品 Excel</button></div>
+                    <div class="page-io"><button class="nav-export-btn" onclick="exportDuplicateInventory()">⬇ 重複在庫 Excel</button></div>
                 </div>
-                <div class="page-search-bar"><input type="text" id="resaleSearchKeyword" placeholder="🔍 管理番号・SKU・商品名検索" oninput="rebuildTables()"></div>
-                <div id="resaleTable"></div>
+                <div class="inv-summary" id="duplicateSummary"></div>
+                <div class="page-search-bar"><input type="text" id="duplicateSearchKeyword" placeholder="🔍 管理番号・SKU・商品名検索" oninput="renderDuplicatePage()"></div>
+                <div id="duplicateTable"></div>
             </div>
-        </div>    
+        </div>
         <div id="inventoryPage" class="page-content">
             <div class="table-card">
                 <div class="table-header-flex">
@@ -1289,13 +1290,14 @@
                     complete:r => {
                         const fields = (r.meta && r.meta.fields) || [];
                         if (!fields.includes('商品名') || !(fields.includes('商品URL') || fields.includes('出品日時') || fields.includes('メルカリ管理番号'))) { formatError(file,'在庫一覧 CSV（商品名・商品URL列あり）'); e.target.value=''; return; }
-                        rawListing = r.data;
+                        const deduped = dedupeListingByCode(r.data);
+                        rawListing = deduped.list;
                         localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
                         document.getElementById('listing-status').innerText = '✅ ' + file.name;
                         applyMasterData();
                         const excludedItems = removeSoldFromListing();
                         updateAllUI();
-                        if (excludedItems.length) showExcludeModal(excludedItems); else alert('✅ 在庫一覧を自動反映しました。');
+                        if (excludedItems.length) showExcludeModal(excludedItems); else alert(`✅ 在庫一覧を自動反映しました。${deduped.removed ? `\n重複管理番号の古い出品 ${deduped.removed}件を除外しました。` : ''}`);
                     },
                     error:() => formatError(file,'在庫一覧 CSV')
                 });
@@ -1789,6 +1791,64 @@
             XLSX.utils.book_append_sheet(wb, ws, '翌期首在庫');
             XLSX.writeFile(wb, `メルカリ_翌期首在庫_${new Date().toISOString().slice(0,10)}.xlsx`);
             alert(`翌期首在庫 ${rows.length}件をExcelに出力しました。\n翌年は左の「期首在庫・仕入れ単価 Excel」でこのファイルを読み込んでください。`);
+        }
+
+        function getDuplicateGroups() {
+            const groups = {};
+            (rawListing || []).forEach(item => {
+                const sku = String(item['SKU'] || '').trim();
+                if (!sku || sku === '-') return;
+                if (!groups[sku]) groups[sku] = [];
+                groups[sku].push(item);
+            });
+            return Object.entries(groups).filter(([,items]) => items.length > 1)
+                .sort((a,b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+        }
+        function renderDuplicatePage() {
+            const tableEl = document.getElementById('duplicateTable');
+            if (!tableEl) return;
+            const groups = getDuplicateGroups();
+            const keyword = ((document.getElementById('duplicateSearchKeyword') || {}).value || '').trim().toLowerCase();
+            const shown = keyword ? groups.filter(([sku,items]) => [sku, ...items.flatMap(i=>[i['管理番号'],i['商品名'],i['注文NO']])].join(' ').toLowerCase().includes(keyword)) : groups;
+            const itemCount = groups.reduce((a,[,items])=>a+items.length,0);
+            const extraCount = groups.reduce((a,[,items])=>a+items.length-1,0);
+            const costTotal = groups.flatMap(([,items])=>items).reduce((a,i)=>a+(parseInt(i['仕入れ単価'])||0),0);
+            const priceTotal = groups.flatMap(([,items])=>items).reduce((a,i)=>a+(parseInt(i['商品代金'])||0),0);
+            const summary = document.getElementById('duplicateSummary');
+            if (summary) summary.innerHTML = `<span>重複SKU ${groups.length}種類</span><span>対象商品 ${itemCount}件</span><span>余分な重複 ${extraCount}件</span><span>仕入れ単価合計 ¥${costTotal.toLocaleString()}</span><span>販売価格合計 ¥${priceTotal.toLocaleString()}</span><span>表示中 ${shown.length}種類</span>`;
+            const badge = document.getElementById('badge-duplicate-count');
+            if (badge) badge.innerText = `全 ${groups.length} 種類 / ${itemCount} 件`;
+            const menu = document.getElementById('menu-duplicate-count');
+            if (menu) menu.innerText = `${groups.length}種類`;
+            let h = `<table><thead><tr><th>SKU</th><th>個数</th><th>管理番号</th><th>注文NO</th><th>種類</th><th>商品名</th><th>仕入れ単価</th><th>価格</th><th>出品日時</th></tr></thead><tbody>`;
+            shown.forEach(([sku,items]) => {
+                items.forEach((item,idx) => {
+                    h += `<tr class="duplicate-sku-row">
+                        <td style="font-family:monospace;font-weight:900;">${idx===0?escapeHtml(sku):''}</td>
+                        <td style="font-weight:900;color:#C2410C;">${idx===0?items.length+'件':''}</td>
+                        <td style="font-weight:900;color:#0284C7;">${escapeHtml(item['管理番号']||'-')}</td>
+                        <td style="font-family:monospace;">${escapeHtml(item['注文NO']||'-')}</td>
+                        <td>${escapeHtml(getCategory(item))}</td>
+                        <td><a href="${item['商品URL']||'#'}" target="_blank" class="prod-link">${escapeHtml(item['商品名']||'')}</a></td>
+                        <td style="color:#DC2626;font-weight:800;">${parseInt(item['仕入れ単価'])?'¥'+parseInt(item['仕入れ単価']).toLocaleString():'-'}</td>
+                        <td>¥${(parseInt(item['商品代金'])||0).toLocaleString()}</td>
+                        <td>${escapeHtml(String(item['出品日時']||'-').slice(0,10))}</td>
+                    </tr>`;
+                });
+            });
+            tableEl.innerHTML = h + `</tbody></table>`;
+        }
+        function exportDuplicateInventory() {
+            const rows = getDuplicateGroups().flatMap(([sku,items]) => items.map(item => ({
+                'SKU': sku, '個数': items.length, '管理番号': item['管理番号']||'', '注文NO': item['注文NO']||'',
+                '種類': getCategory(item), '商品名': item['商品名']||'', '仕入れ単価': parseInt(item['仕入れ単価'])||0,
+                '価格': parseInt(item['商品代金'])||0, '出品日時': item['出品日時']||'', '商品URL': item['商品URL']||''
+            })));
+            if (!rows.length) { alert('重複在庫はありません。'); return; }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '重複在庫一覧');
+            XLSX.writeFile(wb, `メルカリ_重複在庫一覧_${new Date().toISOString().slice(0,10)}.xlsx`);
         }
 
         function renderInventoryPage() {
@@ -2390,6 +2450,7 @@
 
                 renderCharts();            
                 rebuildTables();
+                renderDuplicatePage();
                 renderInventoryPage();
                 renderNewPurchasePage();
             } catch(e) {
@@ -2572,6 +2633,22 @@
             updateCategorySelection();
         }
 
+        function dedupeListingByCode(list) {
+            const groups = {};
+            (list || []).forEach(item => {
+                const code = String(item['メルカリ管理番号'] || item['管理番号'] || '').trim();
+                if (!code || code === '-') return;
+                if (!groups[code]) groups[code] = [];
+                groups[code].push(item);
+            });
+            const remove = new Set();
+            Object.values(groups).forEach(items => {
+                if (items.length < 2) return;
+                const sorted = [...items].sort((a,b)=>String(b['出品日時']||'').localeCompare(String(a['出品日時']||'')));
+                sorted.slice(1).forEach(item=>remove.add(item));
+            });
+            return { list: (list || []).filter(item=>!remove.has(item)), removed: remove.size };
+        }
         function removeDuplicateListings() {
             const groups = {};
             (rawListing || []).forEach(item => {
