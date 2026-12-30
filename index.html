@@ -2624,9 +2624,10 @@
 
                 const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
                 setTxt('annual-revenue', `¥${annualRevenue.toLocaleString()}（${annualCount.toLocaleString()}個）`);
-                setTxt('annual-cost', `¥${annualCost.toLocaleString()}`);
+                const cogsCost = calculateCogsSummary(getListedCodeSet()).cogsAmt;
+                setTxt('annual-cost', `¥${cogsCost.toLocaleString()}`);
                 setTxt('annual-fee', `¥${annualFee.toLocaleString()}`);
-                setTxt('annual-net-profit', `¥${(annualProfit - annualCost).toLocaleString()}`);
+                setTxt('annual-net-profit', `¥${(annualProfit - cogsCost).toLocaleString()}`);
                 setTxt('annual-personal', `${annualPersonalCount.toLocaleString()}件 / ¥${annualPersonalRevenue.toLocaleString()}（利益 ¥${annualPersonalProfit.toLocaleString()}）`);
 
                 let totalRev = 0;
