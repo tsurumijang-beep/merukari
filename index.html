@@ -1965,11 +1965,16 @@
             const endingListed = bizItems.filter(i => getInventoryStatus(i, listedSet) === '出品中');
             const endingUnknown = bizItems.filter(i => getInventoryStatus(i, listedSet) === '出品待機（要確認）');
             const endingAll = [...endingListed, ...endingUnknown];
-            const soldBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '販売済み');
+            const soldAllBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '販売済み');
+            const janFebSoldBiz = soldAllBiz.filter(i => (i.saleHistory || []).some(h => {
+                const m = parseInt(String(h.date).slice(5,7));
+                return m === 1 || m === 2;
+            }));
+            const soldBiz = soldAllBiz.filter(i => !janFebSoldBiz.includes(i));
             const lostBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '紛失');
             const disposedBiz = bizItems.filter(i => getInventoryStatus(i, listedSet) === '廃棄');
 
-            const openingAmt = sumCost(openingBiz);
+            const openingAmt = sumCost(openingBiz) - sumCost(janFebSoldBiz);
             const purchaseAmt = sumCost(purchaseBiz);
             const endingAmt = sumCost(endingAll);
             const cogsAmt = openingAmt + purchaseAmt - endingAmt;
@@ -1977,7 +1982,7 @@
             const lostDisposedAmt = sumCost(lostBiz) + sumCost(disposedBiz);
 
             return {
-                openingCount: openingBiz.length, openingAmt,
+                openingCount: openingBiz.length - janFebSoldBiz.length, openingAmt,
                 purchaseCount: purchaseBiz.length, purchaseAmt,
                 endingCount: endingAll.length, endingAmt,
                 endingListedCount: endingListed.length, endingListedAmt: sumCost(endingListed),
