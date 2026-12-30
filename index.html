@@ -884,6 +884,13 @@
         #salesListTable .use-select { width:100%; min-width:0; }
         .duplicate-sku-row { background:#FFF7ED !important; }
         .duplicate-sku-badge { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:#F97316; color:#fff; font-size:0.7rem; font-weight:900; white-space:nowrap; }
+        .nav-group { display:flex; flex-direction:column; gap:4px; }
+        .menu-count { font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; }
+        .nav-io { display:flex; flex-direction:column; gap:4px; margin:0 4px 8px 12px; padding-left:8px; border-left:3px solid #BFDBFE; }
+        .nav-io .upload-label { font-size:0.76rem; padding:7px 8px; }
+        .nav-export-btn { padding:7px 8px; border:1px solid #93C5FD; border-radius:10px; background:#EFF6FF; color:#1E40AF; font-size:0.76rem; font-weight:900; cursor:pointer; text-align:left; }
+        .page-io { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+        .page-io .upload-label { font-size:0.8rem; padding:8px 12px; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -920,49 +927,40 @@
         </div>
     </div>
 
-    <nav>        
-        <div class="logo" onclick="showPage('dashboardPage')">Dashboard</div>        
-        <button class="menu-btn" onclick="showPage('allStockPage')">
-            <span>全在庫一覧</span>
-            <span id="menu-stock-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
-        </button>        
-        <button class="menu-btn" onclick="showPage('salesListPage')">
-            <span>販売品一覧</span>
-            <span id="menu-sales-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
-        </button>        
-        <button class="menu-btn" onclick="showPage('resalePage')">
-            <span>再出品予定</span>
-            <span id="menu-resale-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
-        </button>        
-        <button class="menu-btn" onclick="showPage('inventoryPage')">
-            <span>期首在庫・年末棚卸</span>
-            <span id="menu-inventory-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
-        </button>
-        <button class="menu-btn" onclick="showPage('newPurchasePage')">
-            <span>新規購入登録</span>
-            <span id="menu-new-purchase-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
-        </button>
-        <hr>        
-        <label for="listingCsv" class="upload-label">📁 在庫一覧 CSV 選択</label>
-        <input type="file" id="listingCsv" accept=".csv">
-        <div id="listing-status" class="file-status">保存データを表示中</div>
-        
-        <label for="salesCsv" class="upload-label">💰 販売履歴 CSV 選択</label>
-        <input type="file" id="salesCsv" accept=".csv">
-        <div id="sales-status" class="file-status">保存データを表示中</div>
-
-        <label for="costExcel" class="upload-label upload-label-cost">🏷️ 期首在庫・仕入れ単価 Excel 選択</label>
-        <input type="file" id="costExcel" accept=".xlsx, .xls">
-        <div id="cost-status" class="file-status">保存データを表示中</div>
-        
-        <button id="applyBtn" class="menu-btn run-btn">データを反映する</button>
-        
+    <nav>
+        <div class="logo" onclick="showPage('dashboardPage')">Dashboard</div>
+        <div class="nav-group">
+            <button class="menu-btn" onclick="showPage('allStockPage')"><span>全在庫一覧</span><span id="menu-stock-count" class="menu-count">0</span></button>
+            <div class="nav-io">
+                <label for="listingCsv" class="upload-label">⬆ 在庫一覧 CSV</label>
+                <input type="file" id="listingCsv" accept=".csv">
+                <div id="listing-status" class="file-status">保存データを表示中</div>
+            </div>
+        </div>
+        <div class="nav-group">
+            <button class="menu-btn" onclick="showPage('salesListPage')"><span>販売品一覧</span><span id="menu-sales-count" class="menu-count">0</span></button>
+            <div class="nav-io">
+                <label for="salesCsv" class="upload-label">⬆ 販売履歴 CSV</label>
+                <input type="file" id="salesCsv" accept=".csv">
+                <div id="sales-status" class="file-status">保存データを表示中</div>
+            </div>
+        </div>
+        <button class="menu-btn" onclick="showPage('resalePage')"><span>再出品予定</span><span id="menu-resale-count" class="menu-count">0</span></button>
+        <div class="nav-group">
+            <button class="menu-btn" onclick="showPage('inventoryPage')"><span>期首在庫・年末棚卸</span><span id="menu-inventory-count" class="menu-count">0</span></button>
+            <div class="nav-io">
+                <label for="costExcel" class="upload-label upload-label-cost">⬆ 期首在庫 Excel</label>
+                <input type="file" id="costExcel" accept=".xlsx, .xls">
+                <div id="cost-status" class="file-status">保存データを表示中</div>
+            </div>
+        </div>
+        <button class="menu-btn" onclick="showPage('newPurchasePage')"><span>新規購入登録</span><span id="menu-new-purchase-count" class="menu-count">0</span></button>
         <hr>
-        <div style="font-size: 0.74rem; color: #334E68; text-align: center; font-weight: 800; margin-bottom: 2px;">データバックアップ</div>
-        <button class="menu-btn" style="background: linear-gradient(180deg, #64748B 0%, #475569 100%); justify-content:center;" onclick="exportData()">💾 JSONエクスポート</button>
-        <label for="importJson" class="upload-label" style="background: linear-gradient(180deg, #F1F5F9 0%, #E2E8F0 100%); color:#334155;">📂 JSONインポート</label>
+        <div style="font-size:0.74rem;color:#334E68;text-align:center;font-weight:800;margin-bottom:2px;">全体バックアップ</div>
+        <button class="menu-btn" style="background:linear-gradient(180deg,#64748B 0%,#475569 100%);justify-content:center;" onclick="exportData()">⬇ JSONバックアップ</button>
+        <label for="importJson" class="upload-label" style="background:linear-gradient(180deg,#F1F5F9 0%,#E2E8F0 100%);color:#334155;">⬆ JSONバックアップ</label>
         <input type="file" id="importJson" accept=".json">
-        <button class="menu-btn" style="background: linear-gradient(180deg, #F59E0B 0%, #D97706 100%); justify-content:center;" onclick="resetListingSalesData()">🧹 在庫・販売だけ初期化</button>
+        <button class="menu-btn" style="background:linear-gradient(180deg,#F59E0B 0%,#D97706 100%);justify-content:center;" onclick="resetListingSalesData()">🧹 在庫・販売だけ初期化</button>
     </nav>
 
     <main>        
@@ -1064,6 +1062,9 @@
                         <h3>全在庫一覧</h3>
                         <span class="table-count-badge" id="badge-stock-count">全 0 件</span>
                     </div>
+                    <div class="page-io">
+                        <button class="nav-export-btn" onclick="exportToExcel('allStock')">⬇ 全在庫 Excel</button>
+                    </div>
                     <div class="stock-stats-bar" id="stockStatsBar">
                         <div class="stock-stat-group">全種類: <span class="stock-stat-val" style="color:#0369A1;" id="stat-all-types">-</span></div>
                         <span>|</span>
@@ -1073,7 +1074,6 @@
                         <span>|</span>
                         <div class="stock-stat-group">表示中: <span class="stock-stat-val" style="color:#16A34A;" id="stat-sel-stock-cnt">0</span></div>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('allStock')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
                 <!-- 一括種類入力コントロールバー 兼 簡易検索バー -->
                 <div class="batch-action-bar">
@@ -1090,6 +1090,7 @@
                     <label style="font-size:0.82rem; font-weight:900; color:#9A3412; display:flex; align-items:center; gap:5px;">
                         <input type="checkbox" id="duplicateSkuOnly" onchange="rebuildTables()"> 重複SKUのみ
                     </label>
+                    <button class="batch-action-btn" onclick="removeDuplicateListings()">重複管理番号の古い出品を削除</button>
                     <label style="font-size:0.82rem; font-weight:900; color:#1E40AF; display:flex; align-items:center; gap:6px;">
                         🔍 検索: 
                         <input type="text" id="stockSearchKeyword" class="search-input-field" placeholder="管理番号・注文NO・SKU・商品名検索" oninput="rebuildTables()">
@@ -1105,6 +1106,9 @@
                         <h3>販売品一覧</h3>
                         <span class="table-count-badge" id="badge-sales-count">全 0 件</span>
                     </div>
+                    <div class="page-io">
+                        <button class="nav-export-btn" onclick="exportToExcel('salesList')">⬇ 販売品 Excel</button>
+                    </div>
                     <div class="sales-stats-bar" id="salesTotalStatsBar">
                         <div class="sales-stat-item">総売上（事業用）: <span class="sales-stat-val" style="color:#1D4ED8;" id="stat-total-rev">¥0</span></div>
                         <span>|</span>
@@ -1118,7 +1122,6 @@
                         <span>|</span>
                         <div class="sales-stat-item personal-note">個人用（集計外）: <span id="stat-personal">0件 / ¥0</span></div>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('salesList')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
                 <div class="page-search-bar"><input type="text" id="salesSearchKeyword" placeholder="🔍 管理番号・注文NO・SKU・商品名検索" oninput="rebuildTables()"></div>
                 <div id="salesListTable"></div>
@@ -1131,7 +1134,7 @@
                         <h3>再出品予定リスト</h3>
                         <span class="table-count-badge" id="badge-resale-count">全 0 件</span>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('resale')">📊 Excel ダウンロード (.xlsx)</button>
+                    <div class="page-io"><button class="nav-export-btn" onclick="exportToExcel('resale')">⬇ 再出品 Excel</button></div>
                 </div>
                 <div class="page-search-bar"><input type="text" id="resaleSearchKeyword" placeholder="🔍 管理番号・SKU・商品名検索" oninput="rebuildTables()"></div>
                 <div id="resaleTable"></div>
@@ -1144,8 +1147,11 @@
                         <h3>期首在庫・年末棚卸リスト</h3>
                         <span class="table-count-badge" id="badge-inventory-count">全 0 件</span>
                     </div>
-                    <button class="excel-down-btn" onclick="exportToExcel('opening')">📊 期首在庫 Excel</button>
-                    <button class="excel-down-btn" onclick="exportToExcel('inventoryCheck')">✅ 年末棚卸 Excel</button>
+                    <div class="page-io">
+                        <button class="nav-export-btn" onclick="exportToExcel('opening')">⬇ 期首在庫 Excel</button>
+                        <button class="nav-export-btn" onclick="exportToExcel('inventoryCheck')">⬇ 年末棚卸 Excel</button>
+                        <button class="nav-export-btn" onclick="exportNextOpeningInventory()">⬇ 翌期首在庫 Excel</button>
+                    </div>
                 </div>
                 <div class="inv-summary" id="inventorySummary"></div>
                 <div class="inv-controls">
@@ -1173,11 +1179,13 @@
                         <h3>新規購入在庫の登録</h3>
                         <span class="table-count-badge" id="badge-new-purchase-count">全 0 件</span>
                     </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <button class="excel-down-btn" onclick="downloadNewPurchaseFormat()">📥 一括登録フォーマット</button>
-                        <label class="excel-down-btn" for="newPurchaseBulkExcel" style="cursor:pointer;">📤 一括登録 Excel選択</label>
+                    <div class="page-io">
+                        <button class="nav-export-btn" onclick="downloadNewPurchaseFormat()">⬇ 一括登録フォーマット</button>
+                        <label for="newPurchaseBulkExcel" class="upload-label">⬆ 一括登録 Excel</label>
                         <input type="file" id="newPurchaseBulkExcel" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importNewPurchaseBulk(event)">
-                        <button class="excel-down-btn" onclick="exportToExcel('newPurchases')">📊 新規購入 Excel</button>
+                        <button class="nav-export-btn" onclick="exportToExcel('newPurchases')">⬇ 新規購入 Excel</button>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     </div>
                 </div>
                 <div class="purchase-form">
@@ -1270,29 +1278,61 @@
             window.scrollTo(0,0);        
         }
 
+        function formatError(file, expected) {
+            alert(`⚠️ データ形式が合いません。\n\nファイル: ${file.name}\n必要な形式: ${expected}\n\n反映は行いませんでした。`);
+        }
         const listingCsvEl = document.getElementById('listingCsv');
         if (listingCsvEl) {
-            listingCsvEl.onchange = e => { 
-                if(e.target.files[0]) document.getElementById('listing-status').innerText = "✅ " + e.target.files[0].name; 
+            listingCsvEl.onchange = e => {
+                const file = e.target.files[0]; if (!file) return;
+                Papa.parse(file, { header:true, skipEmptyLines:true, transformHeader:h=>h.trim().replace(/^\ufeff/,""),
+                    complete:r => {
+                        const fields = (r.meta && r.meta.fields) || [];
+                        if (!fields.includes('商品名') || !(fields.includes('商品URL') || fields.includes('出品日時') || fields.includes('メルカリ管理番号'))) { formatError(file,'在庫一覧 CSV（商品名・商品URL列あり）'); e.target.value=''; return; }
+                        rawListing = r.data;
+                        localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
+                        document.getElementById('listing-status').innerText = '✅ ' + file.name;
+                        applyMasterData();
+                        const excludedItems = removeSoldFromListing();
+                        updateAllUI();
+                        if (excludedItems.length) showExcludeModal(excludedItems); else alert('✅ 在庫一覧を自動反映しました。');
+                    },
+                    error:() => formatError(file,'在庫一覧 CSV')
+                });
             };
         }
         const salesCsvEl = document.getElementById('salesCsv');
         if (salesCsvEl) {
-            salesCsvEl.onchange = e => { 
-                if(e.target.files[0]) document.getElementById('sales-status').innerText = "✅ " + e.target.files[0].name; 
+            salesCsvEl.onchange = e => {
+                const file = e.target.files[0]; if (!file) return;
+                Papa.parse(file, { header:true, skipEmptyLines:true, transformHeader:h=>h.trim().replace(/^\ufeff/,""),
+                    complete:r => {
+                        const fields = (r.meta && r.meta.fields) || [];
+                        if (!fields.includes('商品名') || !(fields.includes('購入完了日') || fields.includes('商品代金'))) { formatError(file,'販売履歴 CSV（商品名・購入完了日列あり）'); e.target.value=''; return; }
+                        const uploadedData = r.data || [];
+                        const existingKeys = new Set(rawSales.map(item => getSalesUniqueKey(item)));
+                        const newlyAddedSales = uploadedData.filter(item => { const key = getSalesUniqueKey(item); return key && !existingKeys.has(key); });
+                        if (newlyAddedSales.length) { rawSales = [...newlyAddedSales, ...rawSales]; localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales)); }
+                        document.getElementById('sales-status').innerText = '✅ ' + file.name;
+                        applyMasterData();
+                        const excludedItems = removeSoldFromListing();
+                        updateAllUI();
+                        if (newlyAddedSales.length) showNewSalesModal(newlyAddedSales); else alert('新しく追加された販売履歴はありません（すべて既存データと重複しています）。');
+                        if (excludedItems.length) showExcludeModal(excludedItems);
+                    },
+                    error:() => formatError(file,'販売履歴 CSV')
+                });
             };
         }
-
         const costExcelEl = document.getElementById('costExcel');
         if (costExcelEl) {
             costExcelEl.onchange = e => {
-                const file = e.target.files[0];
-                if (!file) return;
-                document.getElementById('cost-status').innerText = "✅ " + file.name;
-                parseCostExcel(file, () => {
-                    applyMasterData();
-                    updateAllUI();
-                    alert(`✅ 仕入れ単価 Excel [ ${file.name} ] が正常に反映されました。`);
+                const file = e.target.files[0]; if (!file) return;
+                parseCostExcel(file, count => {
+                    if (count < 0) { e.target.value=''; return; }
+                    document.getElementById('cost-status').innerText = '✅ ' + file.name;
+                    applyMasterData(); updateAllUI();
+                    alert(`✅ 期首在庫 Excel [ ${file.name} ] を自動反映しました。`);
                 });
             };
         }
@@ -1306,6 +1346,9 @@
                     const firstSheetName = workbook.SheetNames[0];
                     const worksheet = workbook.Sheets[firstSheetName];
                     const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+                    const headers = rows.length ? Object.keys(rows[0]) : [];
+                    const hasCode = headers.some(h => ['フリマNO','メルカリ管理NO','メルカリ管理番号','管理番号','管理NO'].includes(h));
+                    if (!hasCode || !headers.includes('仕入れ単価')) { formatError(file,'期首在庫 Excel（フリマNO・仕入れ単価列あり）'); if (callback) callback(-1); return; }
 
                     let count = 0;
                     const isOpeningExcel = rows.some(r => r['フリマNO'] !== undefined && String(r['フリマNO']).trim() !== '');
@@ -1487,7 +1530,7 @@
             localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
             localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
             updateAllUI();
-            alert('初期化しました。最新の在庫一覧CSV・販売履歴CSV・期首在庫Excelを選択して「データを反映する」を押してください。');
+            alert('初期化しました。各ページで最新の在庫一覧CSV・販売履歴CSV・期首在庫Excelを選択してください（自動反映されます）。');
         }
 
         function suggestNextCode() {
@@ -1717,6 +1760,35 @@
             else delete inventoryChecks[id];
             localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
             renderInventoryPage();
+        }
+
+        function exportNextOpeningInventory() {
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
+            const rows = getInventoryItems()
+                .filter(item => !item.excluded && getInventoryStatus(item, listedSet) !== '販売済み')
+                .map(item => ({
+                    'NO': '',
+                    'フリマNO': item.code,
+                    '再出品NO': '',
+                    '区分': item.category || '',
+                    '在庫区分': item.stockClass || '',
+                    'フリマ': 'メルカリ',
+                    '販売価格': item.price || '',
+                    '注文NO': item.orderNo || '',
+                    'SKU': item.sku || '',
+                    '仕入れ単価': parseInt(item.cost) || 0,
+                    '利益確定予定日': '',
+                    'その他': item.memo || '',
+                    'URL': item.title || '',
+                    '商品URL': item.url || ''
+                }));
+            if (!rows.length) { alert('繰り越す在庫がありません。'); return; }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '翌期首在庫');
+            XLSX.writeFile(wb, `メルカリ_翌期首在庫_${new Date().toISOString().slice(0,10)}.xlsx`);
+            alert(`翌期首在庫 ${rows.length}件をExcelに出力しました。\n翌年は左の「期首在庫・仕入れ単価 Excel」でこのファイルを読み込んでください。`);
         }
 
         function renderInventoryPage() {
@@ -2157,94 +2229,6 @@
             return excludedItems;
         }
 
-        const applyBtnEl = document.getElementById('applyBtn');
-        if (applyBtnEl) {
-            applyBtnEl.onclick = function() {            
-                const lFile = document.getElementById('listingCsv').files[0];            
-                const sFile = document.getElementById('salesCsv').files[0];            
-                const cFile = document.getElementById('costExcel').files[0];
-                const options = { header: true, skipEmptyLines: true, transformHeader: h => h.trim().replace(/^\ufeff/, "") };            
-                
-                let loaded = 0, target = (lFile?1:0) + (sFile?1:0) + (cFile?1:0);
-                let newlyAddedSales = [];
-
-                if (target === 0) {
-                    if (rawListing.length > 0 || rawSales.length > 0 || Object.keys(masterMap).length > 0) {
-                        applyMasterData();
-                        const excludedItems = removeSoldFromListing();
-                        updateAllUI();
-                        if (excludedItems.length > 0) {
-                            showExcludeModal(excludedItems);
-                        } else {
-                            alert("保存されている既存データを反映しました。");
-                        }
-                    } else {
-                        alert("反映するファイルが選択されておらず、保存データもありません。");
-                    }
-                    return;
-                }
-
-                if (cFile) {
-                    parseCostExcel(cFile, () => {
-                        check();
-                    });
-                }
-
-                if (lFile) {
-                    Papa.parse(lFile, { 
-                        ...options, 
-                        complete: r => { 
-                            rawListing = r.data; 
-                            localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing)); 
-                            check(); 
-                        }
-                    });
-                }            
-
-                if (sFile) {
-                    Papa.parse(sFile, { 
-                        ...options, 
-                        complete: r => { 
-                            const uploadedData = r.data || [];
-                            const existingKeys = new Set(rawSales.map(item => getSalesUniqueKey(item)));
-                            
-                            newlyAddedSales = uploadedData.filter(item => {
-                                const key = getSalesUniqueKey(item);
-                                return key && !existingKeys.has(key);
-                            });
-
-                            if (newlyAddedSales.length > 0) {
-                                rawSales = [...newlyAddedSales, ...rawSales];
-                                localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
-                            }
-                            check(); 
-                        }
-                    });
-                }            
-                
-                function check() { 
-                    loaded++; 
-                    if(loaded === target) { 
-                        applyMasterData();
-                        const excludedItems = removeSoldFromListing();
-                        updateAllUI(); 
-
-                        if (newlyAddedSales.length > 0) {
-                            showNewSalesModal(newlyAddedSales);
-                        } else if (sFile && newlyAddedSales.length === 0) {
-                            alert("新しく追加された販売履歴はありません（すべて既存データと重複しています）。");
-                        }
-
-                        if (excludedItems.length > 0) {
-                            showExcludeModal(excludedItems);
-                        } else if (!newlyAddedSales.length && !sFile) {
-                            alert("新しいデータを反映しました。");
-                        }
-                    } 
-                }        
-            };
-        }
-
         function exportData() {
             syncSaleHistoryToOpening();
             const data = { listing: rawListing, sales: rawSales, master: masterMap, openingInventory: openingInventory, inventoryChecks: inventoryChecks, manualSaleMeta: manualSaleMeta, newPurchases: newPurchases };
@@ -2586,6 +2570,28 @@
             const checkboxes = document.querySelectorAll('.cat-checkbox');
             checkboxes.forEach(cb => cb.checked = select);
             updateCategorySelection();
+        }
+
+        function removeDuplicateListings() {
+            const groups = {};
+            (rawListing || []).forEach(item => {
+                const code = String(item['管理番号'] || '').trim();
+                if (!code || code === '-') return;
+                if (!groups[code]) groups[code] = [];
+                groups[code].push(item);
+            });
+            const removeIds = new Set();
+            Object.values(groups).forEach(items => {
+                if (items.length < 2) return;
+                const sorted = [...items].sort((a,b) => String(b['出品日時'] || '').localeCompare(String(a['出品日時'] || '')));
+                sorted.slice(1).forEach(item => removeIds.add(item['商品ID'] || item['商品URL'] || item['商品名']));
+            });
+            if (!removeIds.size) { alert('重複管理番号はありません。'); return; }
+            if (!confirm(`重複管理番号の古い出品 ${removeIds.size}件をシステム一覧から削除しますか？\n（新しい出品は残します）`)) return;
+            rawListing = rawListing.filter(item => !removeIds.has(item['商品ID'] || item['商品URL'] || item['商品名']));
+            localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
+            updateAllUI();
+            alert(`${removeIds.size}件を削除しました。`);
         }
 
         function rebuildTables() {            
