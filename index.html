@@ -1163,7 +1163,7 @@
                             <option value="checked">チェック済み</option>
                             <option value="listed">出品中</option>
                             <option value="sold">販売済み</option>
-                            <option value="unknown">未確認</option>
+                            <option value="unknown">出品待機（要確認）</option>
                             <option value="excluded">期首対象外</option>
                         </select>
                     </label>
@@ -1754,7 +1754,7 @@
             if (item.excluded) return '期首対象外';
             if (item.saleHistory && item.saleHistory.length > 0) return '販売済み';
             if (listedSet.has(normalizeCode(item.code))) return '出品中';
-            return '未確認';
+            return '出品待機（要確認）';
         }
 
         function toggleInventoryCheck(id, checked) {
@@ -1794,12 +1794,16 @@
         }
 
         function getDuplicateGroups() {
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
             const groups = {};
-            (rawListing || []).forEach(item => {
-                const sku = String(item['SKU'] || '').trim();
+            getInventoryItems().filter(item => !item.excluded).forEach(item => {
+                const status = getInventoryStatus(item, listedSet);
+                if (status === '販売済み') return;
+                const sku = String(item.sku || '').trim();
                 if (!sku || sku === '-') return;
                 if (!groups[sku]) groups[sku] = [];
-                groups[sku].push(item);
+                groups[sku].push({ ...item, status });
             });
             return Object.entries(groups).filter(([,items]) => items.length > 1)
                 .sort((a,b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
@@ -1809,30 +1813,32 @@
             if (!tableEl) return;
             const groups = getDuplicateGroups();
             const keyword = ((document.getElementById('duplicateSearchKeyword') || {}).value || '').trim().toLowerCase();
-            const shown = keyword ? groups.filter(([sku,items]) => [sku, ...items.flatMap(i=>[i['管理番号'],i['商品名'],i['注文NO']])].join(' ').toLowerCase().includes(keyword)) : groups;
-            const itemCount = groups.reduce((a,[,items])=>a+items.length,0);
+            const shown = keyword ? groups.filter(([sku,items]) => [sku, ...items.flatMap(i=>[i.code,i.title,i.orderNo,i.status])].join(' ').toLowerCase().includes(keyword)) : groups;
+            const allItems = groups.flatMap(([,items])=>items);
+            const listedCount = allItems.filter(i=>i.status==='出品中').length;
+            const unknownCount = allItems.filter(i=>i.status==='出品待機（要確認）').length;
             const extraCount = groups.reduce((a,[,items])=>a+items.length-1,0);
-            const costTotal = groups.flatMap(([,items])=>items).reduce((a,i)=>a+(parseInt(i['仕入れ単価'])||0),0);
-            const priceTotal = groups.flatMap(([,items])=>items).reduce((a,i)=>a+(parseInt(i['商品代金'])||0),0);
+            const priceTotal = allItems.reduce((a,i)=>a+(parseInt(i.price)||0),0);
             const summary = document.getElementById('duplicateSummary');
-            if (summary) summary.innerHTML = `<span>重複SKU ${groups.length}種類</span><span>対象商品 ${itemCount}件</span><span>余分な重複 ${extraCount}件</span><span>仕入れ単価合計 ¥${costTotal.toLocaleString()}</span><span>販売価格合計 ¥${priceTotal.toLocaleString()}</span><span>表示中 ${shown.length}種類</span>`;
+            if (summary) summary.innerHTML = `<span>重複SKU ${groups.length}種類</span><span>対象商品 ${allItems.length}件</span><span>出品中 ${listedCount}件</span><span>出品待機（要確認） ${unknownCount}件</span><span>余分な重複 ${extraCount}件</span><span>販売価格合計 ¥${priceTotal.toLocaleString()}</span><span>表示中 ${shown.length}種類</span>`;
             const badge = document.getElementById('badge-duplicate-count');
-            if (badge) badge.innerText = `全 ${groups.length} 種類 / ${itemCount} 件`;
+            if (badge) badge.innerText = `全 ${groups.length} 種類 / ${allItems.length} 件`;
             const menu = document.getElementById('menu-duplicate-count');
             if (menu) menu.innerText = `${groups.length}種類`;
-            let h = `<table><thead><tr><th>SKU</th><th>個数</th><th>管理番号</th><th>注文NO</th><th>種類</th><th>商品名</th><th>仕入れ単価</th><th>価格</th><th>出品日時</th></tr></thead><tbody>`;
+            let h = `<table><thead><tr><th>SKU</th><th>個数</th><th>状態</th><th>管理番号</th><th>注文NO</th><th>種類</th><th>商品名</th><th>価格</th></tr></thead><tbody>`;
             shown.forEach(([sku,items]) => {
                 items.forEach((item,idx) => {
+                    const cls = item.status === '出品中' ? 'status-listed' : 'status-unknown';
+                    const title = item.url ? `<a href="${item.url}" target="_blank" class="prod-link">${escapeHtml(item.title||'')}</a>` : escapeHtml(item.title||'');
                     h += `<tr class="duplicate-sku-row">
                         <td style="font-family:monospace;font-weight:900;">${idx===0?escapeHtml(sku):''}</td>
                         <td style="font-weight:900;color:#C2410C;">${idx===0?items.length+'件':''}</td>
-                        <td style="font-weight:900;color:#0284C7;">${escapeHtml(item['管理番号']||'-')}</td>
-                        <td style="font-family:monospace;">${escapeHtml(item['注文NO']||'-')}</td>
-                        <td>${escapeHtml(getCategory(item))}</td>
-                        <td><a href="${item['商品URL']||'#'}" target="_blank" class="prod-link">${escapeHtml(item['商品名']||'')}</a></td>
-                        <td style="color:#DC2626;font-weight:800;">${parseInt(item['仕入れ単価'])?'¥'+parseInt(item['仕入れ単価']).toLocaleString():'-'}</td>
-                        <td>¥${(parseInt(item['商品代金'])||0).toLocaleString()}</td>
-                        <td>${escapeHtml(String(item['出品日時']||'-').slice(0,10))}</td>
+                        <td class="${cls}">${item.status}</td>
+                        <td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code||'-')}</td>
+                        <td style="font-family:monospace;">${escapeHtml(item.orderNo||'-')}</td>
+                        <td>${escapeHtml(item.category||'')}</td>
+                        <td>${title}</td>
+                        <td>${parseInt(item.price)?'¥'+parseInt(item.price).toLocaleString():'-'}</td>
                     </tr>`;
                 });
             });
@@ -1840,9 +1846,8 @@
         }
         function exportDuplicateInventory() {
             const rows = getDuplicateGroups().flatMap(([sku,items]) => items.map(item => ({
-                'SKU': sku, '個数': items.length, '管理番号': item['管理番号']||'', '注文NO': item['注文NO']||'',
-                '種類': getCategory(item), '商品名': item['商品名']||'', '仕入れ単価': parseInt(item['仕入れ単価'])||0,
-                '価格': parseInt(item['商品代金'])||0, '出品日時': item['出品日時']||'', '商品URL': item['商品URL']||''
+                'SKU': sku, '個数': items.length, '状態': item.status, '管理番号': item.code||'', '注文NO': item.orderNo||'',
+                '種類': item.category||'', '商品名': item.title||'', '価格': parseInt(item.price)||0, '商品URL': item.url||''
             })));
             if (!rows.length) { alert('重複在庫はありません。'); return; }
             const ws = XLSX.utils.json_to_sheet(rows);
@@ -1863,7 +1868,7 @@
             const excluded = allItems.filter(i => i.excluded);
             const sold = target.filter(i => getInventoryStatus(i, listedSet) === '販売済み');
             const listed = target.filter(i => getInventoryStatus(i, listedSet) === '出品中');
-            const unknown = target.filter(i => getInventoryStatus(i, listedSet) === '未確認');
+            const unknown = target.filter(i => getInventoryStatus(i, listedSet) === '出品待機（要確認）');
             const checked = target.filter(i => inventoryChecks[i.id]);
             const sumCost = arr => arr.reduce((a, i) => a + (parseInt(i.cost) || 0), 0);
             const bizSales = (rawSales || []).filter(s => getSaleUseType(s) === '事業用');
@@ -1872,7 +1877,7 @@
             if (summaryEl) {
                 summaryEl.innerHTML = allItems.length === 0
                     ? '<span>期首在庫が未読込です。左の「期首在庫・仕入れ単価 Excel」からフリマNO列のあるExcelを読み込んでください。</span>'
-                    : `<span>期首在庫 ${openingTarget.length.toLocaleString()}件 / ¥${sumCost(openingTarget).toLocaleString()}</span><span>新規購入 ${newTarget.length.toLocaleString()}件 / ¥${sumCost(newTarget).toLocaleString()}</span><span>棚卸対象 ${target.length.toLocaleString()}件 / ¥${sumCost(target).toLocaleString()}</span><span>出品中 ${listed.length}件</span><span>販売済み ${sold.length}件</span><span>未確認 ${unknown.length}件 / ¥${sumCost(unknown).toLocaleString()}</span><span>チェック済み ${checked.length}/${target.length}件</span><span>期首対象外 ${excluded.length}件</span><span>販売 事業用 ${bizSales.length}件・個人用（集計外） ${personalSales.length}件 / ¥${personalSales.reduce((a,s)=>a+parseMoney(s['商品代金']),0).toLocaleString()}</span>`;
+                    : `<span>期首在庫 ${openingTarget.length.toLocaleString()}件 / ¥${sumCost(openingTarget).toLocaleString()}</span><span>新規購入 ${newTarget.length.toLocaleString()}件 / ¥${sumCost(newTarget).toLocaleString()}</span><span>棚卸対象 ${target.length.toLocaleString()}件 / ¥${sumCost(target).toLocaleString()}</span><span>出品中 ${listed.length}件</span><span>販売済み ${sold.length}件</span><span>出品待機（要確認） ${unknown.length}件 / ¥${sumCost(unknown).toLocaleString()}</span><span>チェック済み ${checked.length}/${target.length}件</span><span>期首対象外 ${excluded.length}件</span><span>販売 事業用 ${bizSales.length}件・個人用（集計外） ${personalSales.length}件 / ¥${personalSales.reduce((a,s)=>a+parseMoney(s['商品代金']),0).toLocaleString()}</span>`;
             }
             const badge = document.getElementById('badge-inventory-count');
             if (badge) badge.innerText = `期首 ${target.length.toLocaleString()} 件`;
@@ -1885,7 +1890,7 @@
             else if (filter === 'checked') rows = rows.filter(r => !!inventoryChecks[r.item.id]);
             else if (filter === 'listed') rows = rows.filter(r => r.status === '出品中');
             else if (filter === 'sold') rows = rows.filter(r => r.status === '販売済み');
-            else if (filter === 'unknown') rows = rows.filter(r => r.status === '未確認');
+            else if (filter === 'unknown') rows = rows.filter(r => r.status === '出品待機（要確認）');
             else if (filter === 'excluded') rows = rows.filter(r => r.item.excluded);
             if (keyword) rows = rows.filter(r => [r.item.code, r.item.category, r.item.title, r.item.sku, r.item.orderNo].join(' ').toLowerCase().includes(keyword));
             let h = `<table><thead><tr><th>確認</th><th>区分</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>状態</th><th>販売履歴</th><th>商品名</th></tr></thead><tbody>`;
