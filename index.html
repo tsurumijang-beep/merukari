@@ -999,13 +999,18 @@
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">💸 年間費用（事業用）:</span>
+                    <span class="annual-label">💸 手数料・送料（事業用）:</span>
+                    <span class="annual-value" id="annual-fee" style="color: #D97706;">¥0</span>
+                </div>
+                <div style="color: #CBD5E1; font-weight: bold;">|</div>
+                <div class="annual-item">
+                    <span class="annual-label">🧾 仕入原価（推定）:</span>
                     <span class="annual-value" id="annual-cost" style="color: #DC2626;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">📈 年間利益（事業用）:</span>
-                    <span class="annual-value" id="annual-profit" style="color: #16A34A;">¥0</span>
+                    <span class="annual-label">📈 純利益（推定）:</span>
+                    <span class="annual-value" id="annual-net-profit" style="color: #16A34A;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
@@ -2567,6 +2572,7 @@
                 let annualRevenue = 0;
                 let annualCost = 0;
                 let annualProfit = 0;
+                let annualFee = 0;
                 let annualPersonalCount = 0;
                 let annualPersonalRevenue = 0;
                 let annualPersonalProfit = 0;
@@ -2586,8 +2592,9 @@
                         } else {
                             annualCount++;
                             annualRevenue += r;
-                            annualCost += cost;
+                            if (parseInt(ds.slice(5,7)) >= 3) annualCost += cost;
                             annualProfit += p;
+                            annualFee += Math.max(0, r - p);
                         }
                     }
 
@@ -2602,7 +2609,8 @@
                 const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
                 setTxt('annual-revenue', `¥${annualRevenue.toLocaleString()}`);
                 setTxt('annual-cost', `¥${annualCost.toLocaleString()}`);
-                setTxt('annual-profit', `¥${annualProfit.toLocaleString()}`);
+                setTxt('annual-fee', `¥${annualFee.toLocaleString()}`);
+                setTxt('annual-net-profit', `¥${(annualProfit - annualCost).toLocaleString()}`);
                 setTxt('annual-count', `${annualCount.toLocaleString()}個`);
                 setTxt('annual-personal', `${annualPersonalCount.toLocaleString()}件 / ¥${annualPersonalRevenue.toLocaleString()}（利益 ¥${annualPersonalProfit.toLocaleString()}）`);
 
