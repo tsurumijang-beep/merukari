@@ -7,6 +7,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -1887,11 +1888,13 @@
             const menu = document.getElementById('menu-duplicate-count');
             if (menu) menu.innerText = `${groups.length}種類`;
             let h = `<table><thead><tr><th>SKU</th><th>個数</th><th>状態</th><th>管理番号</th><th>注文NO</th><th>種類</th><th>商品名</th><th>価格</th></tr></thead><tbody>`;
-            shown.forEach(([sku,items]) => {
+            const pastelColors = ['#FEF3C7','#FCE7F3','#DBEAFE','#DCFCE7','#EDE9FE','#FFEDD5','#CCFBF1','#FCE7F3'];
+            shown.forEach(([sku,items], groupIndex) => {
+                const bg = pastelColors[groupIndex % pastelColors.length];
                 items.forEach((item,idx) => {
                     const cls = item.status === '出品中' ? 'status-listed' : 'status-unknown';
                     const title = item.url ? `<a href="${item.url}" target="_blank" class="prod-link">${escapeHtml(item.title||'')}</a>` : escapeHtml(item.title||'');
-                    h += `<tr class="duplicate-sku-row">
+                    h += `<tr style="background:${bg};">
                         <td style="font-family:monospace;font-weight:900;">${idx===0?escapeHtml(sku):''}</td>
                         <td style="font-weight:900;color:#C2410C;">${idx===0?items.length+'件':''}</td>
                         <td class="${cls}">${item.status}</td>
@@ -2003,7 +2006,6 @@
             syncSaleHistoryToOpening();
             const listedSet = getListedCodeSet();
             return getInventoryItems().filter(i => !i.excluded).map(item => ({
-                '確認': inventoryChecks[item.id] ? '済' : '',
                 '棚卸結果': inventoryAdjustments[item.id] || '',
                 '区分': item.source || '期首在庫',
                 '購入日': item.purchaseDate || '',
@@ -3185,21 +3187,32 @@
                 return;
             }
 
-            const worksheet = XLSX.utils.json_to_sheet(exportData);
-            if (type === 'inventoryCheck' && exportData.length) {
+            if (type === 'inventoryCheck' && window.ExcelJS) {
+                const wb2 = new ExcelJS.Workbook();
+                const ws2 = wb2.addWorksheet('年末棚卸');
                 const headers = Object.keys(exportData[0]);
-                const col = headers.indexOf('棚卸結果');
-                if (col >= 0) {
-                    const colLetter = XLSX.utils.encode_col(col);
-                    worksheet['!dataValidations'] = [{
-                        sqref: `${colLetter}2:${colLetter}${exportData.length + 1}`,
-                        type: 'list',
-                        allowBlank: true,
-                        showDropDown: false,
-                        formula1: '"確認済み,紛失,廃棄"'
-                    }];
+                ws2.addRow(headers);
+                exportData.forEach(row => ws2.addRow(headers.map(h => row[h])));
+                const col = headers.indexOf('棚卸結果') + 1;
+                if (col > 0) {
+                    for (let r = 2; r <= exportData.length + 1; r++) {
+                        ws2.getCell(r, col).dataValidation = {
+                            type: 'list', allowBlank: true,
+                            formulae: ['"確認済み,紛失,廃棄"']
+                        };
+                    }
                 }
+                ws2.columns.forEach(c => { c.width = 18; });
+                wb2.xlsx.writeBuffer().then(buffer => {
+                    const blob = new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = fileName;
+                    a.click();
+                });
+                return;
             }
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
             XLSX.writeFile(workbook, fileName);
