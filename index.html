@@ -1507,6 +1507,19 @@
             return sale['用途区分'] === '個人用' ? '個人用' : '事業用';
         }
 
+        function getSaleCost(sale) {
+            const bundle = Array.isArray(sale['まとめ管理番号']) ? sale['まとめ管理番号'] : [];
+            if (bundle.length) {
+                const items = getInventoryItems();
+                let total = 0, found = 0;
+                bundle.forEach(code => {
+                    const item = items.find(i => normalizeCode(i.code) === normalizeCode(code));
+                    if (item) { total += parseInt(item.cost) || 0; found++; }
+                });
+                if (found) return total;
+            }
+            return parseInt(sale['仕入れ単価']) || 0;
+        }
         function findSaleByRowKey(rowKey) {
             const key = decodeURIComponent(rowKey);
             return rawSales.find(it => (it['商品ID'] && it['商品ID'] === key) || it['商品名'] === key);
@@ -2579,7 +2592,7 @@
                     const ds = d['購入完了日'] || "";
                     const r = parseInt(String(d['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
                     const p = parseInt(String(d['販売利益'] || "0").replace(/[^0-9]/g, "")) || 0;
-                    const cost = parseInt(d['仕入れ単価']) || 0;
+                    const cost = getSaleCost(d);
 
                     const isPersonal = getSaleUseType(d) === '個人用';
                     if (ds.startsWith(targetYearStr)) {
