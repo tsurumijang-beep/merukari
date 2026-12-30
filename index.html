@@ -882,6 +882,8 @@
         #salesListTable th:nth-child(12), #salesListTable td:nth-child(12) { width:132px; }
         #salesListTable .bundle-input { width:100%; min-width:0; box-sizing:border-box; }
         #salesListTable .use-select { width:100%; min-width:0; }
+        .duplicate-sku-row { background:#FFF7ED !important; }
+        .duplicate-sku-badge { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:#F97316; color:#fff; font-size:0.7rem; font-weight:900; white-space:nowrap; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
@@ -1085,6 +1087,9 @@
 
                     <span style="color:#93C5FD; margin-left: auto;">|</span>
                     <!-- 🔍 상품명 간이 검색 기능 -->
+                    <label style="font-size:0.82rem; font-weight:900; color:#9A3412; display:flex; align-items:center; gap:5px;">
+                        <input type="checkbox" id="duplicateSkuOnly" onchange="rebuildTables()"> 重複SKUのみ
+                    </label>
                     <label style="font-size:0.82rem; font-weight:900; color:#1E40AF; display:flex; align-items:center; gap:6px;">
                         🔍 検索: 
                         <input type="text" id="stockSearchKeyword" class="search-input-field" placeholder="管理番号・注文NO・SKU・商品名検索" oninput="rebuildTables()">
@@ -2616,6 +2621,13 @@
                     }
                 });
 
+                const duplicateSkuOnly = document.getElementById('duplicateSkuOnly');
+                if (duplicateSkuOnly && duplicateSkuOnly.checked) {
+                    filteredListing = filteredListing.filter(d => {
+                        const skuVal = String(d['SKU'] || '').trim();
+                        return skuVal && skuVal !== '-' && skuCounts[skuVal] > 1;
+                    });
+                }
                 let dataA = sortTableData(filteredListing, sortState.allStock.key, sortState.allStock.dir);            
                 
                 let catCheckboxesHtml = `
@@ -2675,7 +2687,7 @@
                     // SKU가 중복 존재하고 상품명에 ● 문자가 포함되어 있는 경우 반투명 파스텔 초록 배경 클래스 부여
                     const isSkuDuplicated = sku !== '-' && (skuCounts[sku] > 1);
                     const hasDotMark = productName.includes('●');
-                    const rowClass = (isSkuDuplicated && hasDotMark) ? 'class="highlight-duplicate-dot"' : '';
+                    const rowClass = isSkuDuplicated ? 'class="duplicate-sku-row"' : '';
 
                     hA += `<tr ${rowClass}>
                         <td style="text-align: center;">
@@ -2689,7 +2701,7 @@
                             ${orderNo}
                         </td>
                         <td class="editable-cell" ondblclick="enableEditField(this, 'listing', '${rowKey}', 'SKU')" title="✏️ ダブルクリックで編集" style="font-family:monospace; font-weight:bold; color:${sku === '-' ? '#94A3B8' : '#1E293B'};">
-                            ${sku}
+                            ${sku}${isSkuDuplicated ? `<span class="duplicate-sku-badge">重複 ×${skuCounts[sku]}</span>` : ''}
                         </td>
                         <td class="editable-cell" ondblclick="enableEditField(this, 'listing', '${rowKey}', '種類')" title="✏️ ダブルクリックで編集" style="font-weight:bold; color:#0284C7;">
                             ${category}
