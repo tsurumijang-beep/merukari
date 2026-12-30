@@ -1165,6 +1165,7 @@
                     <label>用途<select id="np-use"><option value="事業用" selected>事業用</option><option value="個人用">個人用</option></select></label>
                     <label>配送方法<select id="np-shipping"><option>ゆうゆうメルカリ便</option><option>らくらくメルカリ便</option><option>未定</option></select></label>
                     <label class="purchase-wide">商品名<input type="text" id="np-title" placeholder="商品名（管理番号は自動で末尾確認）"></label>
+                    <label class="purchase-wide">商品URL<input type="url" id="np-url" placeholder="https://jp.mercari.com/item/..."></label>
                     <label class="purchase-wide">メモ<input type="text" id="np-memo"></label>
                 </div>
                 <button class="menu-btn run-btn" style="max-width:280px;" onclick="registerNewPurchase()">＋ 新規購入を登録</button>
@@ -1497,6 +1498,7 @@
                 useType: get('np-use') === '個人用' ? '個人用' : '事業用',
                 shipping: get('np-shipping'),
                 title: get('np-title').trim(),
+                url: get('np-url').trim(),
                 memo: get('np-memo').trim(),
                 excluded: get('np-use') === '個人用',
                 saleHistory: []
@@ -1504,7 +1506,7 @@
             newPurchases.unshift(item);
             masterMap[code] = { ...(masterMap[code] || {}), orderNo: item.orderNo || '-', sku: item.sku || '-', cost: item.cost, category: item.category, shipping: item.shipping, newPurchase: true, purchaseDate: item.purchaseDate, useType: item.useType };
             saveNewPurchases();
-            ['np-code','np-category','np-order','np-sku','np-cost','np-price','np-title','np-memo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            ['np-code','np-category','np-order','np-sku','np-cost','np-price','np-title','np-url','np-memo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
             applyMasterData();
             updateAllUI();
             alert(`新規購入 ${code} を登録しました。期首在庫・年末棚卸リストにも表示されます。`);
@@ -1512,11 +1514,11 @@
 
         function downloadNewPurchaseFormat() {
             const rows = [
-                { '購入日':'2026-12-30', '管理番号':'', '種類':'ワンピース', '注文NO':'ORDER-001', 'SKU':'SKU-001', '仕入れ単価':500, '販売予定価格':2350, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ワンピース', 'メモ':'管理番号は空欄で自動採番' },
-                { '購入日':'2026-12-30', '管理番号':'', '種類':'ドレス', '注文NO':'ORDER-001', 'SKU':'SKU-002', '仕入れ単価':500, '販売予定価格':2780, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ドレス', 'メモ':'' }
+                { '購入日':'2026-12-30', '管理番号':'', '種類':'ワンピース', '注文NO':'ORDER-001', 'SKU':'SKU-001', '仕入れ単価':500, '販売予定価格':2350, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ワンピース', '商品URL':'https://jp.mercari.com/item/m00000000000', 'メモ':'管理番号は空欄で自動採番' },
+                { '購入日':'2026-12-30', '管理番号':'', '種類':'ドレス', '注文NO':'ORDER-001', 'SKU':'SKU-002', '仕入れ単価':500, '販売予定価格':2780, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ドレス', '商品URL':'', 'メモ':'' }
             ];
             const ws = XLSX.utils.json_to_sheet(rows);
-            ws['!cols'] = [{wch:12},{wch:10},{wch:14},{wch:16},{wch:16},{wch:12},{wch:14},{wch:10},{wch:20},{wch:36},{wch:28}];
+            ws['!cols'] = [{wch:12},{wch:10},{wch:14},{wch:16},{wch:16},{wch:12},{wch:14},{wch:10},{wch:20},{wch:36},{wch:42},{wch:28}];
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, '新規購入一括登録');
             XLSX.writeFile(wb, 'メルカリ_新規購入_一括登録フォーマット.xlsx');
@@ -1544,7 +1546,7 @@
                     source: '新規購入', purchaseDate: String(purchaseDate).slice(0,10), code: code,
                     category: String(row['種類'] || '').trim(), orderNo: String(row['注文NO'] || '').trim(), sku: String(row['SKU'] || '').trim(),
                     cost: parseMoney(row['仕入れ単価']), price: parseMoney(row['販売予定価格']), useType: useType,
-                    shipping: String(row['配送方法'] || 'ゆうゆうメルカリ便').trim(), title: String(row['商品名'] || '').trim(),
+                    shipping: String(row['配送方法'] || 'ゆうゆうメルカリ便').trim(), title: String(row['商品名'] || '').trim(), url: String(row['商品URL'] || '').trim(),
                     memo: String(row['メモ'] || '').trim(), excluded: useType === '個人用', saleHistory: []
                 };
                 toAdd.push(item); existing.add(code); added++;
@@ -1587,6 +1589,19 @@
             updateAllUI();
         }
 
+        function getItemUrl(item) {
+            if (item && item.url) return item.url;
+            const code = normalizeCode(item && item.code);
+            const found = (rawListing || []).find(row => normalizeCode(row['管理番号']) === code || (item && item.title && row['商品名'] === item.title));
+            return found ? (found['商品URL'] || '') : '';
+        }
+
+        function linkedTitle(item) {
+            const title = escapeHtml((item && item.title) || '-');
+            const url = getItemUrl(item);
+            return url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:#2563EB;font-weight:800;text-decoration:underline;">${title}</a>` : title;
+        }
+
         function renderNewPurchasePage() {
             const tableEl = document.getElementById('newPurchaseTable');
             if (!tableEl) return;
@@ -1605,7 +1620,7 @@
             if (menu) menu.innerText = `${(newPurchases || []).length}件`;
             let h = `<table><thead><tr><th>購入日</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>販売予定価格</th><th>用途</th><th>商品名</th><th>削除</th></tr></thead><tbody>`;
             (newPurchases || []).forEach(item => {
-                h += `<tr class="${item.useType === '個人用' ? 'personal-sale-row' : ''}"><td>${escapeHtml(item.purchaseDate || '-')}</td><td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td><td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td><td style="font-family:monospace;">${escapeHtml(item.sku || '-')}</td><td>${escapeHtml(item.category || '-')}</td><td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td><td>¥${(parseInt(item.price)||0).toLocaleString()}</td><td>${escapeHtml(item.useType || '事業用')}${item.useType === '個人用' ? '<span class="personal-badge">集計外</span>' : ''}</td><td>${escapeHtml(item.title || '-')}</td><td><button class="delete-btn" onclick="deleteNewPurchase('${escapeHtml(item.id)}')">削除</button></td></tr>`;
+                h += `<tr class="${item.useType === '個人用' ? 'personal-sale-row' : ''}"><td>${escapeHtml(item.purchaseDate || '-')}</td><td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td><td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td><td style="font-family:monospace;">${escapeHtml(item.sku || '-')}</td><td>${escapeHtml(item.category || '-')}</td><td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td><td>¥${(parseInt(item.price)||0).toLocaleString()}</td><td>${escapeHtml(item.useType || '事業用')}${item.useType === '個人用' ? '<span class="personal-badge">集計外</span>' : ''}</td><td>${linkedTitle(item)}</td><td><button class="delete-btn" onclick="deleteNewPurchase('${escapeHtml(item.id)}')">削除</button></td></tr>`;
             });
             tableEl.innerHTML = h + '</tbody></table>';
         }
@@ -1726,7 +1741,7 @@
                     <td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td>
                     <td class="${cls}">${status}</td>
                     <td>${saleText || '-'}</td>
-                    <td>${escapeHtml(item.title || '-')}</td>
+                    <td>${linkedTitle(item)}</td>
                 </tr>`;
             });
             tableEl.innerHTML = h + '</tbody></table>';
@@ -1746,7 +1761,8 @@
                 'SKU': item.sku || '',
                 '状態': getInventoryStatus(item, listedSet),
                 '販売履歴': (item.saleHistory || []).map(s => `${String(s.date).slice(0,10)} ¥${s.price} ${s.useType}${s.bundle ? ' まとめ' : ''}`).join(' / '),
-                '商品名': item.title || ''
+                '商品名': item.title || '',
+                '商品URL': getItemUrl(item)
             }));
         }
 
@@ -2962,7 +2978,7 @@
                 exportData = (newPurchases || []).map(item => ({
                     '購入日': item.purchaseDate || '', '管理番号': item.code, '注文NO': item.orderNo || '', 'SKU': item.sku || '',
                     '種類': item.category || '', '仕入れ単価': parseInt(item.cost) || 0, '販売予定価格': parseInt(item.price) || 0,
-                    '用途': item.useType || '事業用', '配送方法': item.shipping || '', '商品名': item.title || '', 'メモ': item.memo || ''
+                    '用途': item.useType || '事業用', '配送方法': item.shipping || '', '商品名': item.title || '', '商品URL': getItemUrl(item), 'メモ': item.memo || ''
                 }));
             } else if (type === 'inventoryCheck') {
                 fileName = `メルカリ_年末棚卸リスト_${todayStr}.xlsx`;
