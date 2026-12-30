@@ -2624,6 +2624,7 @@
 
                 const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
                 setTxt('annual-revenue', `¥${annualRevenue.toLocaleString()}（${annualCount.toLocaleString()}個）`);
+                syncSaleHistoryToOpening();
                 const cogsCost = calculateCogsSummary(getListedCodeSet()).cogsAmt;
                 setTxt('annual-cost', `¥${cogsCost.toLocaleString()}`);
                 setTxt('annual-fee', `¥${annualFee.toLocaleString()}`);
