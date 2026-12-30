@@ -847,6 +847,23 @@
             color: #1E3A8A;
             box-shadow: inset 1px 1px 3px rgba(0,0,0,0.1);
         }
+        .inv-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+        .inv-summary { display:flex; gap:14px; flex-wrap:wrap; font-size:0.85rem; font-weight:800; color:#1E40AF; margin:6px 0 2px; }
+        .inv-select, .inv-search { padding:7px 10px; border-radius:10px; border:1px solid #93C5FD; font-weight:700; background:#fff; }
+        .bundle-input { width:150px; padding:6px 8px; border-radius:8px; border:1px solid #93C5FD; font-weight:700; }
+        .use-select { padding:6px 8px; border-radius:8px; border:1px solid #93C5FD; font-weight:800; background:#fff; }
+        .inv-check { width:18px; height:18px; cursor:pointer; }
+        .status-sold { color:#DC2626; font-weight:900; }
+        .status-listed { color:#16A34A; font-weight:900; }
+        .status-unknown { color:#D97706; font-weight:900; }
+        .personal-badge { display:inline-block; padding:1px 7px; border-radius:999px; background:#FEF3C7; color:#92400E; font-size:0.72rem; font-weight:900; margin-left:6px; white-space:nowrap; }
+        .personal-sale-row { background:#FFFBEB !important; }
+        .personal-note { color:#92400E; font-weight:900; }
+        .purchase-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:12px 0; }
+        .purchase-form label { font-size:0.8rem; font-weight:900; color:#1E40AF; display:flex; flex-direction:column; gap:4px; }
+        .purchase-form input, .purchase-form select { padding:8px 10px; border-radius:10px; border:1px solid #93C5FD; font-weight:700; background:#fff; }
+        .purchase-wide { grid-column:span 2; }
+        .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
     </style>
 </head>
 <body>
@@ -896,6 +913,14 @@
             <span>再出品予定</span>
             <span id="menu-resale-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
         </button>        
+        <button class="menu-btn" onclick="showPage('inventoryPage')">
+            <span>期首在庫・年末棚卸</span>
+            <span id="menu-inventory-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
+        </button>
+        <button class="menu-btn" onclick="showPage('newPurchasePage')">
+            <span>新規購入登録</span>
+            <span id="menu-new-purchase-count" style="font-size:0.75rem; background:rgba(255,255,255,0.28); padding:2px 8px; border-radius:10px; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);">0</span>
+        </button>
         <hr>        
         <label for="listingCsv" class="upload-label">📁 在庫一覧 CSV 選択</label>
         <input type="file" id="listingCsv" accept=".csv">
@@ -905,7 +930,7 @@
         <input type="file" id="salesCsv" accept=".csv">
         <div id="sales-status" class="file-status">保存データを表示中</div>
 
-        <label for="costExcel" class="upload-label upload-label-cost">🏷️ 仕入れ単価 Excel 選択</label>
+        <label for="costExcel" class="upload-label upload-label-cost">🏷️ 期首在庫・仕入れ単価 Excel 選択</label>
         <input type="file" id="costExcel" accept=".xlsx, .xls">
         <div id="cost-status" class="file-status">保存データを表示中</div>
         
@@ -916,6 +941,7 @@
         <button class="menu-btn" style="background: linear-gradient(180deg, #64748B 0%, #475569 100%); justify-content:center;" onclick="exportData()">💾 JSONエクスポート</button>
         <label for="importJson" class="upload-label" style="background: linear-gradient(180deg, #F1F5F9 0%, #E2E8F0 100%); color:#334155;">📂 JSONインポート</label>
         <input type="file" id="importJson" accept=".json">
+        <button class="menu-btn" style="background: linear-gradient(180deg, #F59E0B 0%, #D97706 100%); justify-content:center;" onclick="resetListingSalesData()">🧹 在庫・販売だけ初期化</button>
     </nav>
 
     <main>        
@@ -931,23 +957,28 @@
             <!-- 年間売上・費用・利益・販売数サマリーバナー -->
             <div class="annual-summary-banner">
                 <div class="annual-item">
-                    <span class="annual-label">📅 年間売上:</span>
+                    <span class="annual-label">📅 年間売上（事業用）:</span>
                     <span class="annual-value" id="annual-revenue" style="color: #1D4ED8;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">💸 年間費用:</span>
+                    <span class="annual-label">💸 年間費用（事業用）:</span>
                     <span class="annual-value" id="annual-cost" style="color: #DC2626;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">📈 年間利益:</span>
+                    <span class="annual-label">📈 年間利益（事業用）:</span>
                     <span class="annual-value" id="annual-profit" style="color: #16A34A;">¥0</span>
                 </div>
                 <div style="color: #CBD5E1; font-weight: bold;">|</div>
                 <div class="annual-item">
-                    <span class="annual-label">📦 年間販売数:</span>
+                    <span class="annual-label">📦 年間販売数（事業用）:</span>
                     <span class="annual-value" id="annual-count" style="color: #FF7043;">0個</span>
+                </div>
+                <div style="color: #CBD5E1; font-weight: bold;">|</div>
+                <div class="annual-item">
+                    <span class="annual-label">🏠 個人用（集計外）:</span>
+                    <span class="annual-value" id="annual-personal" style="color: #92400E;">0件 / ¥0</span>
                 </div>
             </div>
 
@@ -1051,15 +1082,17 @@
                         <span class="table-count-badge" id="badge-sales-count">全 0 件</span>
                     </div>
                     <div class="sales-stats-bar" id="salesTotalStatsBar">
-                        <div class="sales-stat-item">総売上: <span class="sales-stat-val" style="color:#1D4ED8;" id="stat-total-rev">¥0</span></div>
+                        <div class="sales-stat-item">総売上（事業用）: <span class="sales-stat-val" style="color:#1D4ED8;" id="stat-total-rev">¥0</span></div>
                         <span>|</span>
-                        <div class="sales-stat-item">総仕入費: <span class="sales-stat-val" style="color:#DC2626;" id="stat-total-cost">¥0</span></div>
+                        <div class="sales-stat-item">総仕入費（事業用）: <span class="sales-stat-val" style="color:#DC2626;" id="stat-total-cost">¥0</span></div>
                         <span>|</span>
-                        <div class="sales-stat-item">総手数料: <span class="sales-stat-val" style="color:#D97706;" id="stat-total-fee">¥0</span></div>
+                        <div class="sales-stat-item">総手数料（事業用）: <span class="sales-stat-val" style="color:#D97706;" id="stat-total-fee">¥0</span></div>
                         <span>|</span>
-                        <div class="sales-stat-item">総純利益: <span class="sales-stat-val" style="color:#16A34A;" id="stat-total-net">¥0</span></div>
+                        <div class="sales-stat-item">総純利益（事業用）: <span class="sales-stat-val" style="color:#16A34A;" id="stat-total-net">¥0</span></div>
                         <span>|</span>
                         <div class="sales-stat-item">平均純利益率: <span class="sales-stat-val" style="color:#2563EB;" id="stat-avg-margin">0.0%</span></div>
+                        <span>|</span>
+                        <div class="sales-stat-item personal-note">個人用（集計外）: <span id="stat-personal">0件 / ¥0</span></div>
                     </div>
                     <button class="excel-down-btn" onclick="exportToExcel('salesList')">📊 Excel ダウンロード (.xlsx)</button>
                 </div>
@@ -1078,29 +1111,75 @@
                 <div id="resaleTable"></div>
             </div>
         </div>    
+        <div id="inventoryPage" class="page-content">
+            <div class="table-card">
+                <div class="table-header-flex">
+                    <div class="table-header-left">
+                        <h3>期首在庫・年末棚卸リスト</h3>
+                        <span class="table-count-badge" id="badge-inventory-count">全 0 件</span>
+                    </div>
+                    <button class="excel-down-btn" onclick="exportToExcel('opening')">📊 期首在庫 Excel</button>
+                    <button class="excel-down-btn" onclick="exportToExcel('inventoryCheck')">✅ 年末棚卸 Excel</button>
+                </div>
+                <div class="inv-summary" id="inventorySummary"></div>
+                <div class="inv-controls">
+                    <label style="font-weight:900;color:#1E40AF;">表示
+                        <select id="inventoryFilter" class="inv-select" onchange="renderInventoryPage()">
+                            <option value="all">すべて</option>
+                            <option value="unchecked">未チェック</option>
+                            <option value="checked">チェック済み</option>
+                            <option value="listed">出品中</option>
+                            <option value="sold">販売済み</option>
+                            <option value="unknown">未確認</option>
+                            <option value="excluded">期首対象外</option>
+                        </select>
+                    </label>
+                    <input type="text" id="inventorySearch" class="inv-search" placeholder="管理番号・種類・商品名検索" oninput="renderInventoryPage()">
+                    <span style="font-size:0.8rem;color:#475569;font-weight:700;">期首在庫Excel（フリマNO列あり）を左の「期首在庫・仕入れ単価 Excel」で読み込むと、販売履歴が自動で紐づきます。</span>
+                </div>
+                <div id="inventoryTable"></div>
+            </div>
+        </div>
+        <div id="newPurchasePage" class="page-content">
+            <div class="table-card">
+                <div class="table-header-flex">
+                    <div class="table-header-left">
+                        <h3>新規購入在庫の登録</h3>
+                        <span class="table-count-badge" id="badge-new-purchase-count">全 0 件</span>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="excel-down-btn" onclick="downloadNewPurchaseFormat()">📥 一括登録フォーマット</button>
+                        <label class="excel-down-btn" for="newPurchaseBulkExcel" style="cursor:pointer;">📤 一括登録 Excel選択</label>
+                        <input type="file" id="newPurchaseBulkExcel" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importNewPurchaseBulk(event)">
+                        <button class="excel-down-btn" onclick="exportToExcel('newPurchases')">📊 新規購入 Excel</button>
+                    </div>
+                </div>
+                <div class="purchase-form">
+                    <label>購入日<input type="date" id="np-date"></label>
+                    <label>管理番号（空欄で自動）<input type="text" id="np-code" maxlength="4" placeholder="例: 1730"></label>
+                    <label>種類<input type="text" id="np-category" placeholder="例: ワンピース"></label>
+                    <label>注文NO<input type="text" id="np-order"></label>
+                    <label>SKU<input type="text" id="np-sku"></label>
+                    <label>仕入れ単価<input type="number" id="np-cost" min="0" placeholder="500"></label>
+                    <label>販売予定価格<input type="number" id="np-price" min="0" placeholder="2350"></label>
+                    <label>用途<select id="np-use"><option value="事業用" selected>事業用</option><option value="個人用">個人用</option></select></label>
+                    <label>配送方法<select id="np-shipping"><option>ゆうゆうメルカリ便</option><option>らくらくメルカリ便</option><option>未定</option></select></label>
+                    <label class="purchase-wide">商品名<input type="text" id="np-title" placeholder="商品名（管理番号は自動で末尾確認）"></label>
+                    <label class="purchase-wide">メモ<input type="text" id="np-memo"></label>
+                </div>
+                <button class="menu-btn run-btn" style="max-width:280px;" onclick="registerNewPurchase()">＋ 新規購入を登録</button>
+                <div class="inv-summary" id="newPurchaseSummary"></div>
+                <div id="newPurchaseTable"></div>
+            </div>
+        </div>
     </main>
 
     <script>        
         let rawListing = JSON.parse(localStorage.getItem('mercari_last_listing'));
         let rawSales = JSON.parse(localStorage.getItem('mercari_last_sales'));
 
-        if (!rawListing || rawListing.length === 0) {
-            rawListing = [
-                { '出品日時': '2026-08-01 10:00:00', '管理番号': 'H023', 'SKU': 'SKU-001', '商品名': '新品未使用 Lサイズ ボディコンワンピ 1430 大きいサイズ', '商品代金': '2980', 'いいね！': '5', '配送の方法': 'ゆうゆうメルカリ便', '商品URL': '#' },
-                { '出品日時': '2026-08-02 11:00:00', '管理番号': 'H024', 'SKU': 'SKU-001', '商品名': '●新品未使用 Lサイズ ボディコンワンピ 1430 大きいサイズ', '商品代金': '2980', 'いいね！': '2', '配送の方法': 'ゆうゆうメルカリ便', '商品URL': '#' },
-                { '出品日時': '2026-06-15 12:00:00', '管理番号': '1105', 'SKU': 'SKU-002', '商品名': 'シンプルワンピースドレス パステル', '商品代金': '4500', 'いいね！': '12', '配送の方法': 'らくらくメルカリ便', '商品URL': '#' },
-                { '出品日時': '2026-07-20 14:30:00', '管理番号': '1180', 'SKU': 'SKU-003', '商品名': 'ハイヒール スティレット ペンシル', '商品代金': '3800', 'いいね！': '3', '配送の方法': 'ゆうゆうメルカリ便', '商品URL': '#' }
-            ];
-            localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
-        }
-
-        if (!rawSales || rawSales.length === 0) {
-            rawSales = [
-                { '購入完了日': '2026-09-02 15:20:00', '管理番号': 'A190', '商品名': '女性オフショルダーブラウス', '商品代金': '3200', '販売利益': '2880', '配送の方法': 'ゆうゆうメルカリ便', '仕入れ単価': 1000, '商品URL': '#' },
-                { '購入完了日': '2026-09-10 11:10:00', '管理番号': '1195', '商品名': 'スリムフィットスカート ミディアム', '商品代金': '2500', '販売利益': '2250', '配送の方法': 'らくらくメルカリ便', '仕入れ単価': 800, '商品URL': '#' }
-            ];
-            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
-        }
+        if (!Array.isArray(rawListing)) rawListing = [];
+        if (!Array.isArray(rawSales)) rawSales = [];
 
         let charts = {};        
         let sortState = { 
@@ -1110,6 +1189,10 @@
         };
 
         let masterMap = JSON.parse(localStorage.getItem('mercari_master_map')) || {};
+        let openingInventory = JSON.parse(localStorage.getItem('mercari_opening_inventory')) || [];
+        let inventoryChecks = JSON.parse(localStorage.getItem('mercari_inventory_checks')) || {};
+        let manualSaleMeta = JSON.parse(localStorage.getItem('mercari_manual_sale_meta')) || {};
+        let newPurchases = JSON.parse(localStorage.getItem('mercari_new_purchases')) || [];
         let selectedCategories = []; 
         let isFirstLoadStock = true; 
 
@@ -1197,17 +1280,19 @@
                     const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
                     let count = 0;
-                    rows.forEach(r => {
-                        const rawCode = r['メルカリ管理NO'] !== undefined ? r['メルカリ管理NO'] : (r['メルカリ管理番号'] || r['管理番号'] || r['管理NO']);
+                    const isOpeningExcel = rows.some(r => r['フリマNO'] !== undefined && String(r['フリマNO']).trim() !== '');
+                    const importedOpening = [];
+                    rows.forEach((r, rowIndex) => {
+                        const rawCode = r['フリマNO'] !== undefined && String(r['フリマNO']).trim() !== '' ? r['フリマNO'] : (r['メルカリ管理NO'] !== undefined ? r['メルカリ管理NO'] : (r['メルカリ管理番号'] || r['管理番号'] || r['管理NO']));
                         const productName = String(r['商品名'] || '').trim();
                         const cost = parseInt(String(r['仕入れ単価'] || '0').replace(/[^0-9]/g, '')) || 0;
                         const orderNo = String(r['注文NO'] || r['注文番号'] || '').trim();
                         const sku = String(r['SKU'] || '').trim();
-                        const category = String(r['種類'] || r['カテゴリ'] || '').trim();
+                        const category = String(r['種類'] || r['カテゴリ'] || r['区分'] || '').trim();
                         const shipping = String(r['配送の方法'] || r['配送方法'] || '').trim();
 
                         if (rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== '') {
-                            const code = String(rawCode).trim();
+                            const code = normalizeCode(rawCode);
                             masterMap[code] = {
                                 orderNo: orderNo || (masterMap[code] ? masterMap[code].orderNo : '-'),
                                 sku: sku || (masterMap[code] ? masterMap[code].sku : '-'),
@@ -1216,6 +1301,25 @@
                                 shipping: shipping || (masterMap[code] ? masterMap[code].shipping : '')
                             };
                             count++;
+                            if (isOpeningExcel) {
+                                importedOpening.push({
+                                    id: String(r['NO'] || (rowIndex + 1)),
+                                    code: normalizeCode(code),
+                                    category: category,
+                                    stockClass: String(r['在庫区分'] || '').trim(),
+                                    marketplace: String(r['フリマ'] || '').trim(),
+                                    price: parseInt(String(r['販売価格'] || '0').replace(/[^0-9]/g, '')) || 0,
+                                    orderNo: orderNo,
+                                    sku: sku,
+                                    cost: cost,
+                                    excluded: !!String(r['利益確定予定日'] || '').trim(),
+                                    profitDate: String(r['利益確定予定日'] || '').trim(),
+                                    title: String(r['URL'] || r['商品名'] || '').trim(),
+                                    saleHistory: []
+                                });
+                                const m = masterMap[normalizeCode(code)] || {};
+                                masterMap[normalizeCode(code)] = { ...m, orderNo: orderNo || m.orderNo || '-', sku: sku || m.sku || '-', cost: cost > 0 ? cost : (m.cost || 0), category: category || m.category || '', opening: !String(r['利益確定予定日'] || '').trim() };
+                            }
                         }
                         
                         if (productName) {
@@ -1226,7 +1330,13 @@
                         }
                     });
 
+                    if (isOpeningExcel && importedOpening.length > 0) {
+                        openingInventory = importedOpening;
+                        localStorage.setItem('mercari_opening_inventory', JSON.stringify(openingInventory));
+                localStorage.setItem('mercari_new_purchases', JSON.stringify(newPurchases));
+                    }
                     localStorage.setItem('mercari_master_map', JSON.stringify(masterMap));
+                    syncSaleHistoryToOpening();
                     if (callback) callback(count);
                 } catch (err) {
                     console.error("Excel Parse Error:", err);
@@ -1236,18 +1346,428 @@
             reader.readAsArrayBuffer(file);
         }
 
+        function normalizeCode(code) {
+            if (code === undefined || code === null) return '-';
+            let c = String(code).trim().toUpperCase();
+            if (!c || c === '-') return '-';
+            if (/^\d{1,4}$/.test(c)) return c.padStart(4, '0');
+            const h = c.match(/^H(\d{1,3})$/);
+            if (h) return 'H' + h[1].padStart(3, '0');
+            return c;
+        }
+
+        function parseMoney(v) {
+            return parseInt(String(v || '0').replace(/[^0-9-]/g, '')) || 0;
+        }
+
+        function escapeHtml(v) {
+            return String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
         function extractStockCode(str) {
             if (!str) return null;
-            const matchAlphaNum = str.match(/\b([A-Z0-9]{4})\b/) || str.match(/[\s _#\-]([A-Z0-9]{4})[\s _#\-]/) || str.match(/([A-Z][A-Z0-9]{3})/);
-            if (matchAlphaNum) {
-                return matchAlphaNum[1].trim();
+            const title = String(str);
+            const candidates = [];
+            const re = /H\d{3}|(?<!\d)0*\d{3,4}(?!\d)/g;
+            let m;
+            while ((m = re.exec(title)) !== null) {
+                const token = m[0];
+                const before = m.index > 0 ? title[m.index - 1] : '';
+                const tail = title.slice(m.index + token.length, m.index + token.length + 5);
+                if (/[A-Za-z]/.test(before) && !token.startsWith('H')) continue;
+                if (/^\s*(cm|デニール|点|枚|個|本|%|円)/.test(tail)) continue;
+                candidates.push(normalizeCode(token));
             }
+            return candidates.length ? candidates[candidates.length - 1] : null;
+        }
 
-            const matchNum = str.match(/\b(\d{4})\b/) || str.match(/[\s _#\-](\d{4})[\s _#\-]/) || str.match(/(\d{4})/);
-            if (matchNum) {
-                return matchNum[1].trim();
+        function parseBundleCodes(value) {
+            const tokens = String(value || '').split(/[\s,、，]+/).map(t => t.trim()).filter(Boolean);
+            const codes = [];
+            const invalid = [];
+            tokens.forEach(t => {
+                const c = normalizeCode(t);
+                if (/^[A-Z0-9]{4}$/.test(c)) {
+                    if (!codes.includes(c)) codes.push(c);
+                } else invalid.push(t);
+            });
+            return { codes, invalid };
+        }
+
+        function getSaleCodes(sale) {
+            const codes = [];
+            const main = normalizeCode(sale['管理番号']);
+            if (/^[A-Z0-9]{4}$/.test(main)) codes.push(main);
+            const bundle = Array.isArray(sale['まとめ管理番号']) ? sale['まとめ管理番号'] : parseBundleCodes(sale['まとめ管理番号']).codes;
+            bundle.forEach(c => { const n = normalizeCode(c); if (/^[A-Z0-9]{4}$/.test(n) && !codes.includes(n)) codes.push(n); });
+            return codes;
+        }
+
+        function getSaleUseType(sale) {
+            return sale['用途区分'] === '個人用' ? '個人用' : '事業用';
+        }
+
+        function findSaleByRowKey(rowKey) {
+            const key = decodeURIComponent(rowKey);
+            return rawSales.find(it => (it['商品ID'] && it['商品ID'] === key) || it['商品名'] === key);
+        }
+
+        function setSaleUseType(rowKey, value) {
+            const sale = findSaleByRowKey(rowKey);
+            if (!sale) return;
+            sale['用途区分'] = value === '個人用' ? '個人用' : '事業用';
+            saveManualSaleMeta(sale);
+            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
+            syncSaleHistoryToOpening();
+            updateAllUI();
+        }
+
+        function setBundleCodes(rowKey, input) {
+            const sale = findSaleByRowKey(rowKey);
+            if (!sale) return;
+            const parsed = parseBundleCodes(input.value);
+            if (parsed.invalid.length > 0) {
+                alert('管理番号は4文字で入力してください: ' + parsed.invalid.join(', '));
+                input.value = (Array.isArray(sale['まとめ管理番号']) ? sale['まとめ管理番号'] : []).join(', ');
+                return;
             }
-            return null;
+            sale['まとめ管理番号'] = parsed.codes;
+            input.value = parsed.codes.join(', ');
+            saveManualSaleMeta(sale);
+            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
+            syncSaleHistoryToOpening();
+            renderInventoryPage();
+        }
+
+        function saveManualSaleMeta(sale) {
+            const id = sale && sale['商品ID'];
+            if (!id) return;
+            manualSaleMeta[id] = {
+                useType: getSaleUseType(sale),
+                bundleCodes: Array.isArray(sale['まとめ管理番号']) ? sale['まとめ管理番号'] : [],
+                code: sale['管理番号手動'] ? sale['管理番号'] : undefined
+            };
+            localStorage.setItem('mercari_manual_sale_meta', JSON.stringify(manualSaleMeta));
+        }
+
+        function resetListingSalesData() {
+            const ok = confirm('在庫一覧と販売履歴だけを初期化します。\n\n保持するもの: 管理番号マスター、期首在庫、棚卸チェック、事業用/個人用、まとめ管理番号\n消すもの: 現在の在庫一覧・販売履歴（古い保存データ）\n\n先にJSONエクスポートでバックアップしましたか？');
+            if (!ok) return;
+            (rawSales || []).forEach(saveManualSaleMeta);
+            rawListing = [];
+            rawSales = [];
+            localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
+            localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
+            updateAllUI();
+            alert('初期化しました。最新の在庫一覧CSV・販売履歴CSV・期首在庫Excelを選択して「データを反映する」を押してください。');
+        }
+
+        function suggestNextCode() {
+            let max = 0;
+            const scan = code => { const c = normalizeCode(code); if (/^\d{4}$/.test(c)) max = Math.max(max, parseInt(c)); };
+            Object.keys(masterMap || {}).forEach(scan);
+            (openingInventory || []).forEach(i => scan(i.code));
+            (rawListing || []).forEach(i => scan(i['管理番号']));
+            (rawSales || []).forEach(i => scan(i['管理番号']));
+            (newPurchases || []).forEach(i => scan(i.code));
+            return String(max + 1).padStart(4, '0');
+        }
+
+        function saveNewPurchases() {
+            localStorage.setItem('mercari_new_purchases', JSON.stringify(newPurchases));
+            localStorage.setItem('mercari_master_map', JSON.stringify(masterMap));
+        }
+
+        function registerNewPurchase() {
+            const get = id => (document.getElementById(id) || {}).value || '';
+            let code = get('np-code').trim() ? normalizeCode(get('np-code')) : suggestNextCode();
+            if (!/^[A-Z0-9]{4}$/.test(code)) { alert('管理番号は4文字で入力してください。'); return; }
+            const exists = (openingInventory || []).some(i => normalizeCode(i.code) === code) || (newPurchases || []).some(i => normalizeCode(i.code) === code);
+            if (exists && !confirm(`管理番号 ${code} は既に存在します。同じ番号で登録しますか？`)) return;
+            const item = {
+                id: 'new-' + Date.now(),
+                source: '新規購入',
+                purchaseDate: get('np-date') || new Date().toISOString().slice(0,10),
+                code: code,
+                category: get('np-category').trim(),
+                orderNo: get('np-order').trim(),
+                sku: get('np-sku').trim(),
+                cost: parseInt(get('np-cost')) || 0,
+                price: parseInt(get('np-price')) || 0,
+                useType: get('np-use') === '個人用' ? '個人用' : '事業用',
+                shipping: get('np-shipping'),
+                title: get('np-title').trim(),
+                memo: get('np-memo').trim(),
+                excluded: get('np-use') === '個人用',
+                saleHistory: []
+            };
+            newPurchases.unshift(item);
+            masterMap[code] = { ...(masterMap[code] || {}), orderNo: item.orderNo || '-', sku: item.sku || '-', cost: item.cost, category: item.category, shipping: item.shipping, newPurchase: true, purchaseDate: item.purchaseDate, useType: item.useType };
+            saveNewPurchases();
+            ['np-code','np-category','np-order','np-sku','np-cost','np-price','np-title','np-memo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            applyMasterData();
+            updateAllUI();
+            alert(`新規購入 ${code} を登録しました。期首在庫・年末棚卸リストにも表示されます。`);
+        }
+
+        function downloadNewPurchaseFormat() {
+            const rows = [
+                { '購入日':'2026-12-30', '管理番号':'', '種類':'ワンピース', '注文NO':'ORDER-001', 'SKU':'SKU-001', '仕入れ単価':500, '販売予定価格':2350, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ワンピース', 'メモ':'管理番号は空欄で自動採番' },
+                { '購入日':'2026-12-30', '管理番号':'', '種類':'ドレス', '注文NO':'ORDER-001', 'SKU':'SKU-002', '仕入れ単価':500, '販売予定価格':2780, '用途':'事業用', '配送方法':'ゆうゆうメルカリ便', '商品名':'サンプル ドレス', 'メモ':'' }
+            ];
+            const ws = XLSX.utils.json_to_sheet(rows);
+            ws['!cols'] = [{wch:12},{wch:10},{wch:14},{wch:16},{wch:16},{wch:12},{wch:14},{wch:10},{wch:20},{wch:36},{wch:28}];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '新規購入一括登録');
+            XLSX.writeFile(wb, 'メルカリ_新規購入_一括登録フォーマット.xlsx');
+        }
+
+        function importNewPurchasesFromRows(rows) {
+            let added = 0, skipped = 0;
+            const existing = new Set([...(openingInventory || []), ...(newPurchases || [])].map(i => normalizeCode(i.code)));
+            const toAdd = [];
+            (rows || []).forEach(row => {
+                const hasData = Object.values(row || {}).some(v => String(v ?? '').trim() !== '');
+                if (!hasData) return;
+                let code = String(row['管理番号'] || '').trim() ? normalizeCode(row['管理番号']) : '';
+                if (!code) {
+                    let next = parseInt(suggestNextCode());
+                    while (existing.has(String(next).padStart(4,'0')) || toAdd.some(i => i.code === String(next).padStart(4,'0'))) next++;
+                    code = String(next).padStart(4,'0');
+                }
+                if (!/^[A-Z0-9]{4}$/.test(code) || existing.has(code) || toAdd.some(i => i.code === code)) { skipped++; return; }
+                const useType = String(row['用途'] || '事業用').trim() === '個人用' ? '個人用' : '事業用';
+                let purchaseDate = row['購入日'] || new Date().toISOString().slice(0,10);
+                if (purchaseDate instanceof Date) purchaseDate = purchaseDate.toISOString().slice(0,10);
+                const item = {
+                    id: 'new-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2,7),
+                    source: '新規購入', purchaseDate: String(purchaseDate).slice(0,10), code: code,
+                    category: String(row['種類'] || '').trim(), orderNo: String(row['注文NO'] || '').trim(), sku: String(row['SKU'] || '').trim(),
+                    cost: parseMoney(row['仕入れ単価']), price: parseMoney(row['販売予定価格']), useType: useType,
+                    shipping: String(row['配送方法'] || 'ゆうゆうメルカリ便').trim(), title: String(row['商品名'] || '').trim(),
+                    memo: String(row['メモ'] || '').trim(), excluded: useType === '個人用', saleHistory: []
+                };
+                toAdd.push(item); existing.add(code); added++;
+            });
+            newPurchases = [...toAdd.reverse(), ...(newPurchases || [])];
+            toAdd.forEach(item => {
+                masterMap[item.code] = { ...(masterMap[item.code] || {}), orderNo: item.orderNo || '-', sku: item.sku || '-', cost: item.cost, category: item.category, shipping: item.shipping, newPurchase: true, purchaseDate: item.purchaseDate, useType: item.useType };
+            });
+            saveNewPurchases();
+            return { added, skipped };
+        }
+
+        function importNewPurchaseBulk(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+                    const result = importNewPurchasesFromRows(rows);
+                    applyMasterData();
+                    updateAllUI();
+                    alert(`一括登録が完了しました。追加 ${result.added}件 / スキップ ${result.skipped}件（重複・形式エラー）`);
+                } catch (err) {
+                    alert('Excelの読み込みに失敗しました。フォーマットを確認してください。');
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function deleteNewPurchase(id) {
+            const item = (newPurchases || []).find(i => i.id === id);
+            if (!item) return;
+            if (!confirm(`新規購入 ${item.code} を削除しますか？`)) return;
+            newPurchases = newPurchases.filter(i => i.id !== id);
+            saveNewPurchases();
+            updateAllUI();
+        }
+
+        function renderNewPurchasePage() {
+            const tableEl = document.getElementById('newPurchaseTable');
+            if (!tableEl) return;
+            const dateEl = document.getElementById('np-date');
+            if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0,10);
+            const codeEl = document.getElementById('np-code');
+            if (codeEl) codeEl.placeholder = '空欄で自動: ' + suggestNextCode();
+            const biz = (newPurchases || []).filter(i => i.useType !== '個人用');
+            const personal = (newPurchases || []).filter(i => i.useType === '個人用');
+            const sum = arr => arr.reduce((a,i) => a + (parseInt(i.cost)||0), 0);
+            const summary = document.getElementById('newPurchaseSummary');
+            if (summary) summary.innerHTML = `<span>事業用 ${biz.length}件 / ¥${sum(biz).toLocaleString()}</span><span>個人用（集計外） ${personal.length}件 / ¥${sum(personal).toLocaleString()}</span>`;
+            const badge = document.getElementById('badge-new-purchase-count');
+            if (badge) badge.innerText = `全 ${(newPurchases || []).length.toLocaleString()} 件`;
+            const menu = document.getElementById('menu-new-purchase-count');
+            if (menu) menu.innerText = `${(newPurchases || []).length}件`;
+            let h = `<table><thead><tr><th>購入日</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>販売予定価格</th><th>用途</th><th>商品名</th><th>削除</th></tr></thead><tbody>`;
+            (newPurchases || []).forEach(item => {
+                h += `<tr class="${item.useType === '個人用' ? 'personal-sale-row' : ''}"><td>${escapeHtml(item.purchaseDate || '-')}</td><td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td><td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td><td style="font-family:monospace;">${escapeHtml(item.sku || '-')}</td><td>${escapeHtml(item.category || '-')}</td><td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td><td>¥${(parseInt(item.price)||0).toLocaleString()}</td><td>${escapeHtml(item.useType || '事業用')}${item.useType === '個人用' ? '<span class="personal-badge">集計外</span>' : ''}</td><td>${escapeHtml(item.title || '-')}</td><td><button class="delete-btn" onclick="deleteNewPurchase('${escapeHtml(item.id)}')">削除</button></td></tr>`;
+            });
+            tableEl.innerHTML = h + '</tbody></table>';
+        }
+
+        function getInventoryItems() {
+            return [...(openingInventory || []).map(i => ({ ...i, source: i.source || '期首在庫' })), ...(newPurchases || [])];
+        }
+
+        function syncSaleHistoryToOpening() {
+            const byCode = {};
+            (rawSales || []).forEach(sale => {
+                if (!sale['用途区分']) sale['用途区分'] = '事業用';
+                if (!Array.isArray(sale['まとめ管理番号'])) sale['まとめ管理番号'] = parseBundleCodes(sale['まとめ管理番号']).codes;
+                getSaleCodes(sale).forEach(code => {
+                    if (!byCode[code]) byCode[code] = [];
+                    byCode[code].push({
+                        date: sale['購入完了日'] || '',
+                        price: parseMoney(sale['商品代金']),
+                        profit: parseMoney(sale['販売利益']),
+                        useType: getSaleUseType(sale),
+                        productId: sale['商品ID'] || '',
+                        title: sale['商品名'] || '',
+                        bundle: !(normalizeCode(sale['管理番号']) === code)
+                    });
+                });
+            });
+            (openingInventory || []).forEach(item => {
+                item.code = normalizeCode(item.code);
+                item.saleHistory = byCode[item.code] || [];
+            });
+            (newPurchases || []).forEach(item => {
+                item.code = normalizeCode(item.code);
+                item.saleHistory = byCode[item.code] || [];
+            });
+            Object.keys(byCode).forEach(code => {
+                if (!masterMap[code]) masterMap[code] = {};
+                masterMap[code].saleHistory = byCode[code];
+            });
+            try {
+                localStorage.setItem('mercari_opening_inventory', JSON.stringify(openingInventory));
+                localStorage.setItem('mercari_master_map', JSON.stringify(masterMap));
+                localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
+            } catch (e) { console.warn('inventory sync save failed', e); }
+            return byCode;
+        }
+
+        function getListedCodeSet() {
+            const set = new Set();
+            (rawListing || []).forEach(item => {
+                const c = normalizeCode(item['管理番号']);
+                if (c !== '-') set.add(c);
+            });
+            return set;
+        }
+
+        function getInventoryStatus(item, listedSet) {
+            if (item.excluded) return '期首対象外';
+            if (item.saleHistory && item.saleHistory.length > 0) return '販売済み';
+            if (listedSet.has(normalizeCode(item.code))) return '出品中';
+            return '未確認';
+        }
+
+        function toggleInventoryCheck(id, checked) {
+            if (checked) inventoryChecks[id] = new Date().toISOString();
+            else delete inventoryChecks[id];
+            localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
+            renderInventoryPage();
+        }
+
+        function renderInventoryPage() {
+            const tableEl = document.getElementById('inventoryTable');
+            if (!tableEl) return;
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
+            const allItems = getInventoryItems();
+            const target = allItems.filter(i => !i.excluded);
+            const openingTarget = (openingInventory || []).filter(i => !i.excluded);
+            const newTarget = (newPurchases || []).filter(i => !i.excluded);
+            const excluded = allItems.filter(i => i.excluded);
+            const sold = target.filter(i => getInventoryStatus(i, listedSet) === '販売済み');
+            const listed = target.filter(i => getInventoryStatus(i, listedSet) === '出品中');
+            const unknown = target.filter(i => getInventoryStatus(i, listedSet) === '未確認');
+            const checked = target.filter(i => inventoryChecks[i.id]);
+            const sumCost = arr => arr.reduce((a, i) => a + (parseInt(i.cost) || 0), 0);
+            const bizSales = (rawSales || []).filter(s => getSaleUseType(s) === '事業用');
+            const personalSales = (rawSales || []).filter(s => getSaleUseType(s) === '個人用');
+            const summaryEl = document.getElementById('inventorySummary');
+            if (summaryEl) {
+                summaryEl.innerHTML = allItems.length === 0
+                    ? '<span>期首在庫が未読込です。左の「期首在庫・仕入れ単価 Excel」からフリマNO列のあるExcelを読み込んでください。</span>'
+                    : `<span>期首在庫 ${openingTarget.length.toLocaleString()}件 / ¥${sumCost(openingTarget).toLocaleString()}</span><span>新規購入 ${newTarget.length.toLocaleString()}件 / ¥${sumCost(newTarget).toLocaleString()}</span><span>棚卸対象 ${target.length.toLocaleString()}件 / ¥${sumCost(target).toLocaleString()}</span><span>出品中 ${listed.length}件</span><span>販売済み ${sold.length}件</span><span>未確認 ${unknown.length}件 / ¥${sumCost(unknown).toLocaleString()}</span><span>チェック済み ${checked.length}/${target.length}件</span><span>期首対象外 ${excluded.length}件</span><span>販売 事業用 ${bizSales.length}件・個人用（集計外） ${personalSales.length}件 / ¥${personalSales.reduce((a,s)=>a+parseMoney(s['商品代金']),0).toLocaleString()}</span>`;
+            }
+            const badge = document.getElementById('badge-inventory-count');
+            if (badge) badge.innerText = `期首 ${target.length.toLocaleString()} 件`;
+            const menu = document.getElementById('menu-inventory-count');
+            if (menu) menu.innerText = `${checked.length}/${target.length}`;
+            const filter = (document.getElementById('inventoryFilter') || {}).value || 'all';
+            const keyword = ((document.getElementById('inventorySearch') || {}).value || '').trim().toLowerCase();
+            let rows = allItems.map(item => ({ item, status: getInventoryStatus(item, listedSet) }));
+            if (filter === 'unchecked') rows = rows.filter(r => !r.item.excluded && !inventoryChecks[r.item.id]);
+            else if (filter === 'checked') rows = rows.filter(r => !!inventoryChecks[r.item.id]);
+            else if (filter === 'listed') rows = rows.filter(r => r.status === '出品中');
+            else if (filter === 'sold') rows = rows.filter(r => r.status === '販売済み');
+            else if (filter === 'unknown') rows = rows.filter(r => r.status === '未確認');
+            else if (filter === 'excluded') rows = rows.filter(r => r.item.excluded);
+            if (keyword) rows = rows.filter(r => [r.item.code, r.item.category, r.item.title, r.item.sku, r.item.orderNo].join(' ').toLowerCase().includes(keyword));
+            let h = `<table><thead><tr><th>確認</th><th>区分</th><th>管理番号</th><th>注文NO</th><th>SKU</th><th>種類</th><th>仕入れ単価</th><th>状態</th><th>販売履歴</th><th>商品名</th></tr></thead><tbody>`;
+            rows.forEach(({item, status}) => {
+                const saleText = (item.saleHistory || []).map(s => `${String(s.date).slice(0,10)} ¥${Number(s.price).toLocaleString()}（${s.useType}${s.bundle ? '・まとめ' : ''}）`).join('<br>');
+                const cls = status === '販売済み' ? 'status-sold' : (status === '出品中' ? 'status-listed' : 'status-unknown');
+                h += `<tr>
+                    <td style="text-align:center;"><input type="checkbox" class="inv-check" ${inventoryChecks[item.id] ? 'checked' : ''} onchange="toggleInventoryCheck('${escapeHtml(item.id)}', this.checked)"></td>
+                    <td>${escapeHtml(item.source || '期首在庫')}${item.useType === '個人用' ? '<span class="personal-badge">個人用・集計外</span>' : ''}</td>
+                    <td style="font-weight:900;color:#0284C7;">${escapeHtml(item.code)}</td>
+                    <td style="font-family:monospace;">${escapeHtml(item.orderNo || '-')}</td>
+                    <td style="font-family:monospace;">${escapeHtml(item.sku || '-')}</td>
+                    <td>${escapeHtml(item.category || '-')}</td>
+                    <td style="color:#DC2626;font-weight:800;">¥${(parseInt(item.cost)||0).toLocaleString()}</td>
+                    <td class="${cls}">${status}</td>
+                    <td>${saleText || '-'}</td>
+                    <td>${escapeHtml(item.title || '-')}</td>
+                </tr>`;
+            });
+            tableEl.innerHTML = h + '</tbody></table>';
+        }
+
+        function buildOpeningExportRows() {
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
+            return (openingInventory || []).map(item => ({
+                '管理番号': item.code,
+                '期首対象': item.excluded ? '対象外' : '対象',
+                '種類': item.category || '',
+                '在庫区分': item.stockClass || '',
+                '仕入れ単価': parseInt(item.cost) || 0,
+                '販売価格': parseInt(item.price) || 0,
+                '注文NO': item.orderNo || '',
+                'SKU': item.sku || '',
+                '状態': getInventoryStatus(item, listedSet),
+                '販売履歴': (item.saleHistory || []).map(s => `${String(s.date).slice(0,10)} ¥${s.price} ${s.useType}${s.bundle ? ' まとめ' : ''}`).join(' / '),
+                '商品名': item.title || ''
+            }));
+        }
+
+        function buildInventoryCheckExportRows() {
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
+            return getInventoryItems().filter(i => !i.excluded).map(item => ({
+                '確認': inventoryChecks[item.id] ? '済' : '',
+                '区分': item.source || '期首在庫',
+                '購入日': item.purchaseDate || '',
+                '管理番号': item.code,
+                '注文NO': item.orderNo || '',
+                'SKU': item.sku || '',
+                '種類': item.category || '',
+                '仕入れ単価': parseInt(item.cost) || 0,
+                '状態': getInventoryStatus(item, listedSet),
+                '販売日': (item.saleHistory || []).map(s => String(s.date).slice(0,10)).join(' / '),
+                '販売価格': (item.saleHistory || []).map(s => s.price).join(' / '),
+                '用途区分': (item.saleHistory || []).map(s => s.useType).join(' / '),
+                '商品名': item.title || ''
+            }));
         }
 
         function extractCategoryFromTitle(title) {
@@ -1271,14 +1791,22 @@
                 if (!Array.isArray(list)) return;
                 list.forEach(item => {
                     const rawItemCode = item['メルカリ管理番号'] || item['管理番号'];
-                    const code = (rawItemCode && rawItemCode !== '-') ? String(rawItemCode).trim() : extractStockCode(item['商品名']);
-                    const pName = String(item['商品名'] || '').trim();
-
-                    if (code) {
-                        item['管理番号'] = code;
-                    } else {
-                        item['管理番号'] = item['管理番号'] || '-';
+                    let code = (rawItemCode && rawItemCode !== '-') ? normalizeCode(rawItemCode) : extractStockCode(item['商品名']);
+                    const titleCode = extractStockCode(item['商品名']);
+                    if (!item['管理番号手動']) {
+                        if (titleCode && code !== titleCode && (!code || !masterMap[code])) code = titleCode;
+                        if (!titleCode && ['C850', '0120', 'H0151'].includes(code)) code = null;
                     }
+                    const pName = String(item['商品名'] || '').trim();
+                    item['管理番号'] = code || '-';
+                    const savedMeta = item['商品ID'] ? manualSaleMeta[item['商品ID']] : null;
+                    if (savedMeta) {
+                        if (savedMeta.useType) item['用途区分'] = savedMeta.useType;
+                        if (Array.isArray(savedMeta.bundleCodes) && savedMeta.bundleCodes.length) item['まとめ管理番号'] = savedMeta.bundleCodes;
+                        if (savedMeta.code) { item['管理番号'] = normalizeCode(savedMeta.code); item['管理番号手動'] = true; }
+                    }
+                    if (!item['用途区分']) item['用途区分'] = '事業用';
+                    if (!Array.isArray(item['まとめ管理番号'])) item['まとめ管理番号'] = parseBundleCodes(item['まとめ管理番号']).codes;
 
                     let matchedMaster = masterMap[item['管理番号']];
                     if ((!matchedMaster || !matchedMaster.cost) && pName && masterMap[pName]) {
@@ -1354,7 +1882,8 @@
                 const pName = targetItem['商品名'];
 
                 if (fieldName === '管理番号') {
-                    const newCode = val ? val : '-';
+                    const newCode = val ? normalizeCode(val) : '-';
+                    targetItem['管理番号手動'] = true;
                     targetItem['管理番号'] = newCode;
 
                     if (newCode !== '-' && masterMap[newCode]) {
@@ -1553,8 +2082,9 @@
                 if (s['商品ID']) soldIds.add(String(s['商品ID']).trim());
                 if (s['商品URL']) soldUrls.add(String(s['商品URL']).trim());
                 const rawSCode = s['メルカリ管理番号'] || s['管理番号'];
-                const code = (rawSCode && rawSCode !== '-') ? String(rawSCode).trim() : extractStockCode(s['商品名']);
+                const code = (rawSCode && rawSCode !== '-') ? normalizeCode(rawSCode) : extractStockCode(s['商品名']);
                 if (code) soldCodes.add(code);
+                getSaleCodes({ ...s, '管理番号': code || '-' }).forEach(c => soldCodes.add(c));
             });
 
             let excludedItems = [];
@@ -1562,7 +2092,7 @@
                 const id = String(item['商品ID'] || '').trim();
                 const url = String(item['商品URL'] || '').trim();
                 const rawICode = item['メルカリ管理番号'] || item['管理番号'];
-                const code = (rawICode && rawICode !== '-') ? String(rawICode).trim() : extractStockCode(item['商品名']);
+                const code = (rawICode && rawICode !== '-') ? normalizeCode(rawICode) : extractStockCode(item['商品名']);
 
                 let isExcluded = false;
                 if (id && soldIds.has(id)) isExcluded = true;
@@ -1671,7 +2201,8 @@
         }
 
         function exportData() {
-            const data = { listing: rawListing, sales: rawSales, master: masterMap };
+            syncSaleHistoryToOpening();
+            const data = { listing: rawListing, sales: rawSales, master: masterMap, openingInventory: openingInventory, inventoryChecks: inventoryChecks, manualSaleMeta: manualSaleMeta, newPurchases: newPurchases };
             const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1692,11 +2223,19 @@
                         if(imported.listing) rawListing = imported.listing;
                         if(imported.sales) rawSales = imported.sales;
                         if(imported.master) masterMap = { ...masterMap, ...imported.master };
+                        if(imported.openingInventory) openingInventory = imported.openingInventory;
+                        if(imported.inventoryChecks) inventoryChecks = imported.inventoryChecks;
+                        if(imported.manualSaleMeta) manualSaleMeta = { ...manualSaleMeta, ...imported.manualSaleMeta };
+                        if(imported.newPurchases) newPurchases = imported.newPurchases;
                         applyMasterData();
                         const excludedItems = removeSoldFromListing();
                         localStorage.setItem('mercari_last_listing', JSON.stringify(rawListing));
                         localStorage.setItem('mercari_last_sales', JSON.stringify(rawSales));
                         localStorage.setItem('mercari_master_map', JSON.stringify(masterMap));
+                        localStorage.setItem('mercari_opening_inventory', JSON.stringify(openingInventory));
+                        localStorage.setItem('mercari_inventory_checks', JSON.stringify(inventoryChecks));
+                        localStorage.setItem('mercari_manual_sale_meta', JSON.stringify(manualSaleMeta));
+                        localStorage.setItem('mercari_new_purchases', JSON.stringify(newPurchases));
                         updateAllUI();
                         if (excludedItems.length > 0) {
                             showExcludeModal(excludedItems);
@@ -1730,6 +2269,9 @@
                 let annualRevenue = 0;
                 let annualCost = 0;
                 let annualProfit = 0;
+                let annualPersonalCount = 0;
+                let annualPersonalRevenue = 0;
+                let annualPersonalProfit = 0;
 
                 rawSales.forEach(d => {
                     const ds = d['購入完了日'] || "";
@@ -1737,14 +2279,21 @@
                     const p = parseInt(String(d['販売利益'] || "0").replace(/[^0-9]/g, "")) || 0;
                     const cost = parseInt(d['仕入れ単価']) || 0;
 
+                    const isPersonal = getSaleUseType(d) === '個人用';
                     if (ds.startsWith(targetYearStr)) {
-                        annualCount++;
-                        annualRevenue += r;
-                        annualCost += cost;
-                        annualProfit += p;
+                        if (isPersonal) {
+                            annualPersonalCount++;
+                            annualPersonalRevenue += r;
+                            annualPersonalProfit += p;
+                        } else {
+                            annualCount++;
+                            annualRevenue += r;
+                            annualCost += cost;
+                            annualProfit += p;
+                        }
                     }
 
-                    if (ds.includes(targetMonthStr)) {
+                    if (!isPersonal && ds.includes(targetMonthStr)) {
                         curMonthCount++;
                         curMonthRev += r;
                         curMonthProfit += p;
@@ -1757,11 +2306,15 @@
                 setTxt('annual-cost', `¥${annualCost.toLocaleString()}`);
                 setTxt('annual-profit', `¥${annualProfit.toLocaleString()}`);
                 setTxt('annual-count', `${annualCount.toLocaleString()}個`);
+                setTxt('annual-personal', `${annualPersonalCount.toLocaleString()}件 / ¥${annualPersonalRevenue.toLocaleString()}（利益 ¥${annualPersonalProfit.toLocaleString()}）`);
 
                 let totalRev = 0;
                 let totalCost = 0;
                 let totalFee = 0;
                 let totalNet = 0;
+                let personalCount = 0;
+                let personalRev = 0;
+                let personalProfit = 0;
 
                 rawSales.forEach(d => {
                     const price = parseInt(String(d['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
@@ -1770,10 +2323,16 @@
                     const fee = Math.max(0, price - profit);
                     const net = profit - cost;
 
-                    totalRev += price;
-                    totalCost += cost;
-                    totalFee += fee;
-                    totalNet += net;
+                    if (getSaleUseType(d) === '個人用') {
+                        personalCount++;
+                        personalRev += price;
+                        personalProfit += profit;
+                    } else {
+                        totalRev += price;
+                        totalCost += cost;
+                        totalFee += fee;
+                        totalNet += net;
+                    }
                 });
 
                 const avgMargin = totalRev > 0 ? ((totalNet / totalRev) * 100).toFixed(1) : '0.0';
@@ -1798,9 +2357,12 @@
                 setTxt('stat-total-fee', `¥${totalFee.toLocaleString()}`);
                 setTxt('stat-total-net', `¥${totalNet.toLocaleString()}`);
                 setTxt('stat-avg-margin', `${avgMargin}%`);
+                setTxt('stat-personal', `${personalCount.toLocaleString()}件 / ¥${personalRev.toLocaleString()}（利益 ¥${personalProfit.toLocaleString()}）`);
 
                 renderCharts();            
                 rebuildTables();
+                renderInventoryPage();
+                renderNewPurchasePage();
             } catch(e) {
                 console.error("updateAllUI Error:", e);
             }        
@@ -1850,21 +2412,27 @@
                     }).join('');
                 }
 
-                const saleProfits = {}, saleCounts = {}, saleRevenues = {}, saleCosts = {};            
-                rawSales.forEach(d => {                
-                    const ds = d['購入完了日'] || "";                
-                    if (ds.includes('-')) {                    
-                        const parts = ds.split('-');                    
-                        const label = `${parts[0].slice(-2)}-${parts[1]}`;                    
-                        const p = parseInt(String(d['販売利益']||"0").replace(/[^0-9]/g,""))||0;                    
+                const saleProfits = {}, saleCounts = {}, saleRevenues = {}, saleCosts = {};
+                const personalRevenues = {}, personalCounts = {};
+                rawSales.forEach(d => {
+                    const ds = d['購入完了日'] || "";
+                    if (ds.includes('-')) {
+                        const parts = ds.split('-');
+                        const label = `${parts[0].slice(-2)}-${parts[1]}`;
+                        const p = parseInt(String(d['販売利益']||"0").replace(/[^0-9]/g,""))||0;
                         const r = parseInt(String(d['商品代金']||"0").replace(/[^0-9]/g,""))||0;
                         const c = Math.max(0, r - p);
-                        
-                        saleProfits[label] = (saleProfits[label] || 0) + p;                    
-                        saleCounts[label] = (saleCounts[label] || 0) + 1;
-                        saleRevenues[label] = (saleRevenues[label] || 0) + r;
-                        saleCosts[label] = (saleCosts[label] || 0) + c;
-                    }            
+                        if (getSaleUseType(d) === '個人用') {
+                            personalRevenues[label] = (personalRevenues[label] || 0) + r;
+                            personalCounts[label] = (personalCounts[label] || 0) + 1;
+                            if (!(label in saleProfits)) { saleProfits[label] = 0; saleCounts[label] = 0; saleRevenues[label] = 0; saleCosts[label] = 0; }
+                        } else {
+                            saleProfits[label] = (saleProfits[label] || 0) + p;
+                            saleCounts[label] = (saleCounts[label] || 0) + 1;
+                            saleRevenues[label] = (saleRevenues[label] || 0) + r;
+                            saleCosts[label] = (saleCosts[label] || 0) + c;
+                        }
+                    }
                 });            
                 const saleLabels = Object.keys(saleProfits).sort();            
                 drawSalesChart('salesChart', saleLabels, saleLabels.map(l => saleProfits[l]), saleLabels.map(l => saleCounts[l]));
@@ -1875,6 +2443,7 @@
                         <div class="badge-rev">売上: ¥${(saleRevenues[label]||0).toLocaleString()}</div>
                         <div class="badge-cost">費用: ¥${(saleCosts[label]||0).toLocaleString()}</div>
                         <div class="badge-profit">利益: ¥${(saleProfits[label]||0).toLocaleString()}</div>
+                        ${personalCounts[label] ? `<div class="personal-note" style="font-size:0.72rem;">個人用（集計外）: ${personalCounts[label]}件 / ¥${personalRevenues[label].toLocaleString()}</div>` : ''}
                     </div>
                 `).join('');
                 const summaryContainer = document.getElementById('salesSummaryList');
@@ -1905,7 +2474,7 @@
                             return `
                                 <div class="recent-sales-item">
                                     <span class="recent-date">${shortDate}</span>
-                                    <span class="recent-link"><a href="${url}" target="_blank" class="prod-link" title="${name}">${shortName}</a></span>
+                                    <span class="recent-link"><a href="${url}" target="_blank" class="prod-link" title="${name}">${shortName}</a>${getSaleUseType(item) === '個人用' ? '<span class="personal-badge">個人用・集計外</span>' : ''}</span>
                                     <span class="recent-price">¥${price.toLocaleString()}</span>
                                 </div>
                             `;
@@ -2118,6 +2687,8 @@
                     <th>手数料</th>
                     <th class="${getCls('salesList','販売利益')}" onclick="triggerSort('salesList','販売利益')">利益</th>
                     <th>純利益</th>
+                    <th>用途</th>
+                    <th>まとめ管理番号</th>
                 </tr></thead><tbody>`;            
                 dataS.forEach(d => {
                     const price = parseInt(String(d['商品代金'] || "0").replace(/[^0-9]/g, "")) || 0;
@@ -2131,9 +2702,11 @@
                     const orderNo = d['注文NO'] || '-';
                     const sku = d['SKU'] || '-';
                     const rowKey = encodeURIComponent(d['商品ID'] || d['商品名']);
+                    const useType = getSaleUseType(d);
+                    const bundleText = (Array.isArray(d['まとめ管理番号']) ? d['まとめ管理番号'] : []).join(', ');
 
-                    hS += `<tr>
-                        <td>${d['購入完了日']||'-'}</td>
+                    hS += `<tr class="${useType === '個人用' ? 'personal-sale-row' : ''}">
+                        <td>${d['購入完了日']||'-'}${useType === '個人用' ? '<span class="personal-badge">個人用・集計外</span>' : ''}</td>
                         <td class="editable-cell" ondblclick="enableEditField(this, 'sales', '${rowKey}', '管理番号')" title="✏️ ダブルクリックで編集" style="font-weight:bold; color:${code === '-' ? '#94A3B8' : '#0284C7'};">
                             ${code}
                         </td>
@@ -2151,6 +2724,8 @@
                         <td style="color:#D97706; font-weight:800;">¥${fee.toLocaleString()}</td>
                         <td style="color:#16A34A; font-weight:bold;">¥${profit.toLocaleString()}</td>
                         <td style="color:${netProfit >= 0 ? '#2563EB' : '#DC2626'}; font-weight:900;">¥${netProfit.toLocaleString()}</td>
+                        <td><select class="use-select" onchange="setSaleUseType('${rowKey}', this.value)"><option value="事業用" ${useType === '事業用' ? 'selected' : ''}>事業用</option><option value="個人用" ${useType === '個人用' ? 'selected' : ''}>個人用</option></select></td>
+                        <td><input class="bundle-input" value="${escapeHtml(bundleText)}" placeholder="例: 1604, 0114" onchange="setBundleCodes('${rowKey}', this)"></td>
                     </tr>`;
                 });            
                 const tblS = document.getElementById('salesListTable');
@@ -2355,6 +2930,8 @@
                         '手数料': fee,
                         '販売利益': profit,
                         '純利益': netProfit,
+                        '用途区分': getSaleUseType(item),
+                        'まとめ管理番号': (Array.isArray(item['まとめ管理番号']) ? item['まとめ管理番号'] : []).join(', '),
                         '配送の方法': item['配送の方法'] || '',
                         '商品URL': item['商品URL'] || ''
                     };
@@ -2377,6 +2954,19 @@
                     '価格': parseInt(String(item['商品代金'] || '0').replace(/[^0-9]/g, '')) || 0,
                     '商品URL': item['商品URL'] || ''
                 }));
+            } else if (type === 'opening') {
+                fileName = `メルカリ_期首在庫_${todayStr}.xlsx`;
+                exportData = buildOpeningExportRows();
+            } else if (type === 'newPurchases') {
+                fileName = `メルカリ_新規購入在庫_${todayStr}.xlsx`;
+                exportData = (newPurchases || []).map(item => ({
+                    '購入日': item.purchaseDate || '', '管理番号': item.code, '注文NO': item.orderNo || '', 'SKU': item.sku || '',
+                    '種類': item.category || '', '仕入れ単価': parseInt(item.cost) || 0, '販売予定価格': parseInt(item.price) || 0,
+                    '用途': item.useType || '事業用', '配送方法': item.shipping || '', '商品名': item.title || '', 'メモ': item.memo || ''
+                }));
+            } else if (type === 'inventoryCheck') {
+                fileName = `メルカリ_年末棚卸リスト_${todayStr}.xlsx`;
+                exportData = buildInventoryCheckExportRows();
             }
 
             if (!exportData || exportData.length === 0) {
