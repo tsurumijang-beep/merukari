@@ -1797,8 +1797,17 @@
             syncSaleHistoryToOpening();
             const listedSet = getListedCodeSet();
             const groups = {};
+            const listingByCode = {};
+            (rawListing || []).forEach(listing => {
+                const code = normalizeCode(listing['メルカリ管理番号'] || listing['管理番号'] || extractStockCode(listing['商品名']));
+                if (code && !listingByCode[code]) listingByCode[code] = listing;
+            });
             getInventoryItems().filter(item => !item.excluded).forEach(item => {
                 const status = getInventoryStatus(item, listedSet);
+                const listing = listingByCode[normalizeCode(item.code)];
+                if (status === '出品中' && listing) {
+                    item = { ...item, title: listing['商品名'] || item.title, url: listing['商品URL'] || item.url };
+                }
                 if (status === '販売済み') return;
                 const sku = String(item.sku || '').trim();
                 if (!sku || sku === '-') return;
