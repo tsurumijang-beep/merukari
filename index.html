@@ -918,6 +918,30 @@
         .summary-table td { background:#fff; color:#1E293B; padding:7px 10px; font-weight:800; border:1px solid #BFDBFE; }
         tr.pastel-row td { background:var(--pastel-bg) !important; }
         .delete-btn { padding:5px 10px; border:none; border-radius:8px; background:#FEE2E2; color:#B91C1C; font-weight:900; cursor:pointer; }
+
+        /* ☁️ Google Sheets 同期（追加機能） */
+        .gas-sync-status { font-size:0.7rem; color:#486581; text-align:center; font-weight:700; line-height:1.45; word-break:break-word; padding:0 2px 4px; white-space:pre-line; }
+        .gas-sync-btn { justify-content:center !important; background:linear-gradient(180deg,#38BDF8 0%,#0284C7 100%) !important; }
+        .gas-load-btn { justify-content:center !important; background:linear-gradient(180deg,#34D399 0%,#059669 100%) !important; }
+        .gas-config-btn { justify-content:center !important; background:linear-gradient(180deg,#94A3B8 0%,#64748B 100%) !important; }
+        .gas-sync-btn:disabled, .gas-load-btn:disabled { opacity:0.65; cursor:wait; transform:none; }
+        .gas-modal .modal-body { max-height:46vh; }
+        .gas-note { font-size:0.82rem; color:#475569; font-weight:700; line-height:1.55; }
+        .gas-field { display:flex; flex-direction:column; gap:5px; }
+        .gas-field > label { font-size:0.78rem; font-weight:900; color:#1E40AF; }
+        .gas-field input[type="url"], .gas-field input[type="password"], .gas-field input[type="text"] { padding:9px 11px; border-radius:10px; border:1.5px solid #93C5FD; font-size:0.82rem; font-weight:700; background:#fff; color:#1E293B; outline:none; }
+        .gas-field input[type="url"]:focus, .gas-field input[type="password"]:focus, .gas-field input[type="text"]:focus { border-color:#2563EB; }
+        .gas-show-token { display:flex !important; align-items:center; gap:6px; font-size:0.74rem !important; color:#475569 !important; font-weight:700 !important; cursor:pointer; }
+        .gas-ping-result { display:none; font-size:0.8rem; font-weight:800; color:#334155; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:8px 10px; white-space:pre-wrap; word-break:break-word; line-height:1.5; }
+        .gas-last-info { font-size:0.76rem; font-weight:700; color:#475569; line-height:1.6; white-space:pre-line; }
+        .gas-modal-footer { gap:8px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+        .gas-btn-secondary { background:#F1F5F9; border:1px solid #CBD5E1; color:#334155; padding:8px 14px; border-radius:12px; font-weight:800; font-size:0.82rem; cursor:pointer; }
+        .gas-btn-secondary:hover { filter:brightness(0.97); }
+        .gas-btn-secondary:active { transform:translateY(1px); }
+        .gas-restore-kv { width:100%; border-collapse:collapse; font-size:0.84rem; }
+        .gas-restore-kv th { text-align:left; color:#475569; padding:5px 8px; border-bottom:1px solid #E2E8F0; width:48%; font-weight:800; }
+        .gas-restore-kv td { padding:5px 8px; border-bottom:1px solid #E2E8F0; font-weight:900; color:#0F172A; text-align:right; }
+        .gas-restore-warn { margin-top:10px; font-size:0.78rem; font-weight:800; color:#B45309; background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:8px 10px; line-height:1.5; }
     </style>
 </head>
 <body>
@@ -953,6 +977,48 @@
         </div>
     </div>
 
+
+    <!-- ☁️ Google Sheets 同期設定モーダル -->
+    <div id="gasConfigModal" class="modal-overlay">
+        <div class="modal-content gas-modal">
+            <div class="modal-title">
+                <span>⚙ Googleシート同期 設定</span>
+            </div>
+            <div class="gas-note">スプレッドシート「メルカリ販売管理DB」に保存するための接続設定です。URL と合言葉は<b>このブラウザの中だけ</b>に保存されます。</div>
+            <div class="gas-field">
+                <label for="gasUrlInput">GAS Web App URL（…/exec）</label>
+                <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="gas-field">
+                <label for="gasTokenInput">合言葉（トークン）</label>
+                <input type="password" id="gasTokenInput" placeholder="Apps Script の SYNC_TOKEN と同じ文字列" autocomplete="off" spellcheck="false">
+                <label class="gas-show-token"><input type="checkbox" onchange="var t=document.getElementById('gasTokenInput'); if(t) t.type=this.checked?'text':'password';"> 合言葉を表示</label>
+            </div>
+            <div id="gasPingResult" class="gas-ping-result"></div>
+            <div id="gasLastSyncInfo" class="gas-last-info"></div>
+            <div class="modal-footer gas-modal-footer">
+                <button class="gas-btn-secondary" onclick="gasTestConnection()">🔌 接続テスト</button>
+                <button class="gas-btn-secondary" onclick="closeGasConfigModal()">閉じる</button>
+                <button class="modal-ok-btn" onclick="gasSaveConfigFromModal()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⬇️ Googleシートから復元 確認モーダル -->
+    <div id="gasRestoreModal" class="modal-overlay">
+        <div class="modal-content gas-modal">
+            <div class="modal-title">
+                <span>⬇️ Googleシートから復元</span>
+            </div>
+            <div class="gas-note">シートに保存されているデータを読み込みました。内容を確認して「復元する」を押すと、いまブラウザに保存されているデータを上書きして復元します。</div>
+            <div class="modal-body" id="gasRestoreBody"></div>
+            <div class="modal-footer gas-modal-footer">
+                <button class="gas-btn-secondary" onclick="closeGasRestoreModal()">キャンセル</button>
+                <button class="modal-ok-btn" onclick="gasConfirmRestore()">復元する</button>
+            </div>
+        </div>
+    </div>
+
     <nav>
         <div class="logo" onclick="showPage('dashboardPage')">Dashboard</div>
         <div class="nav-group">
@@ -982,6 +1048,14 @@
         <label for="importJson" class="upload-label" style="background:linear-gradient(180deg,#F1F5F9 0%,#E2E8F0 100%);color:#334155;">⬆ JSONバックアップ</label>
         <input type="file" id="importJson" accept=".json">
         <button class="menu-btn" style="background:linear-gradient(180deg,#F59E0B 0%,#D97706 100%);justify-content:center;" onclick="resetListingSalesData()">🧹 在庫・販売だけ初期化</button>
+        <hr>
+        <div style="font-size:0.74rem;color:#334E68;text-align:center;font-weight:800;margin-bottom:2px;">☁️ Googleシート同期</div>
+        <div class="nav-group">
+            <button id="gasSaveBtn" class="menu-btn gas-sync-btn" onclick="gasSaveToSheet()">☁️ シートへ保存</button>
+            <button id="gasLoadBtn" class="menu-btn gas-load-btn" onclick="gasLoadFromSheet()">⬇️ シートから復元</button>
+            <button id="gasConfigBtn" class="menu-btn gas-config-btn" onclick="openGasConfigModal()">⚙ シート設定</button>
+            <div id="gasSyncStatus" class="gas-sync-status">未設定（⚙ シート設定 から接続）</div>
+        </div>
     </nav>
 
     <main>        
@@ -3398,6 +3472,499 @@
             }
             XLSX.writeFile(workbook, fileName);
         }
+
+        // ============================================================
+        // ☁️ Google Sheets 同期（Apps Script Web App）— 追加機能
+        //    ※ 既存の計算・バックアップ・localStorage 8キーの処理には手を入れていません
+        // ============================================================
+        const GAS_SYNC_CONFIG_KEY = 'mercari_gas_sync_config';
+        const GAS_SYNC_KEYS = [
+            'mercari_inventory_adjustments',
+            'mercari_inventory_checks',
+            'mercari_last_listing',
+            'mercari_last_sales',
+            'mercari_manual_sale_meta',
+            'mercari_master_map',
+            'mercari_new_purchases',
+            'mercari_opening_inventory'
+        ];
+        const GAS_SALES_HEADERS = ['購入完了日','メルカリ管理番号','注文NO','SKU','商品名','商品代金','仕入れ単価','手数料','販売利益','純利益','用途区分','まとめ管理番号','配送の方法','商品URL'];
+        const GAS_LISTING_HEADERS = ['出品日時','メルカリ管理番号','注文NO','SKU','種類','商品名','配送の方法','仕入れ単価','価格','いいね！','商品URL'];
+        const GAS_OPENING_HEADERS = ['管理番号','期首対象','種類','在庫区分','棚卸結果','状態','仕入れ単価','販売価格','注文NO','SKU','販売履歴','商品名','商品URL'];
+        const GAS_PURCHASE_HEADERS = ['購入日','管理番号','注文NO','SKU','種類','仕入れ単価','販売予定価格','用途','配送方法','商品名','商品URL','メモ'];
+        let gasPendingRestore = null;
+        let gasBusy = false;
+
+        function getGasSyncConfig() {
+            try {
+                const cfg = JSON.parse(localStorage.getItem(GAS_SYNC_CONFIG_KEY) || '{}');
+                return (cfg && typeof cfg === 'object') ? cfg : {};
+            } catch (e) { return {}; }
+        }
+        function saveGasSyncConfig(cfg) {
+            localStorage.setItem(GAS_SYNC_CONFIG_KEY, JSON.stringify(cfg || {}));
+        }
+        function gasFmtJst(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            if (isNaN(d.getTime())) return String(iso);
+            try {
+                return d.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            } catch (e) {
+                return d.toLocaleString('ja-JP', { hour12: false });
+            }
+        }
+        function updateGasSyncStatus() {
+            const el = document.getElementById('gasSyncStatus');
+            if (!el) return;
+            const cfg = getGasSyncConfig();
+            if (!cfg.url) {
+                el.innerText = '未設定（⚙ シート設定 から接続）';
+                return;
+            }
+            const lines = [];
+            if (cfg.lastSaveAt) lines.push('保存: ' + gasFmtJst(cfg.lastSaveAt));
+            if (cfg.lastLoadAt) lines.push('復元: ' + gasFmtJst(cfg.lastLoadAt));
+            el.innerText = lines.length ? lines.join('\n') : '接続設定済み（未同期）';
+        }
+
+        function openGasConfigModal(message) {
+            const cfg = getGasSyncConfig();
+            const urlEl = document.getElementById('gasUrlInput');
+            const tokenEl = document.getElementById('gasTokenInput');
+            if (urlEl) urlEl.value = cfg.url || '';
+            if (tokenEl) tokenEl.value = cfg.token || '';
+            const pingEl = document.getElementById('gasPingResult');
+            if (pingEl) {
+                if (message) { pingEl.style.display = 'block'; pingEl.style.color = '#B45309'; pingEl.innerText = message; }
+                else { pingEl.style.display = 'none'; pingEl.innerText = ''; }
+            }
+            const infoEl = document.getElementById('gasLastSyncInfo');
+            if (infoEl) {
+                infoEl.innerText = [
+                    '最終保存: ' + (cfg.lastSaveAt ? gasFmtJst(cfg.lastSaveAt) : 'まだありません'),
+                    '最終復元: ' + (cfg.lastLoadAt ? gasFmtJst(cfg.lastLoadAt) : 'まだありません'),
+                    '※ URL・合言葉はこのブラウザ（localStorage）にだけ保存されます。'
+                ].join('\n');
+            }
+            const modal = document.getElementById('gasConfigModal');
+            if (modal) modal.style.display = 'flex';
+        }
+        function closeGasConfigModal() {
+            const modal = document.getElementById('gasConfigModal');
+            if (modal) modal.style.display = 'none';
+        }
+        function gasSetPingResult(text, isError) {
+            const el = document.getElementById('gasPingResult');
+            if (!el) return;
+            el.style.display = 'block';
+            el.innerText = text;
+            el.style.color = isError ? '#B91C1C' : '#047857';
+        }
+        function gasSaveConfigFromModal() {
+            const url = ((document.getElementById('gasUrlInput') || {}).value || '').trim();
+            const token = ((document.getElementById('gasTokenInput') || {}).value || '').trim();
+            if (!url) { gasSetPingResult('GAS Web App URL を入力してください。', true); return; }
+            if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/.test(url)) {
+                gasSetPingResult('URL の形式を確認してください（https://script.google.com/macros/s/…/exec）。', true);
+                return;
+            }
+            if (!token) { gasSetPingResult('合言葉（トークン）を入力してください。', true); return; }
+            const cfg = getGasSyncConfig();
+            cfg.url = url;
+            cfg.token = token;
+            saveGasSyncConfig(cfg);
+            updateGasSyncStatus();
+            gasSetPingResult('✅ 設定を保存しました。', false);
+        }
+
+        async function gasPost(cfg, payload) {
+            const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 120000) : null;
+            let res;
+            try {
+                res = await fetch(cfg.url, {
+                    method: 'POST',
+                    // text/plain で送ると CORS プリフライト（OPTIONS）が発生しない（GAS Web App 対策）
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload),
+                    redirect: 'follow',
+                    signal: controller ? controller.signal : undefined
+                });
+            } catch (err) {
+                if (timer) clearTimeout(timer);
+                if (err && err.name === 'AbortError') throw new Error('タイムアウトしました（120秒）。通信状況を確認して、もう一度お試しください。');
+                throw new Error('シートに接続できませんでした。\n\n・⚙ シート設定 の URL が「…/exec」で終わっているか\n・Apps Script のウェブアプリが「アクセスできるユーザー: 全員」でデプロイされているか\nを確認してください。');
+            }
+            if (timer) clearTimeout(timer);
+            let text = '';
+            try { text = await res.text(); } catch (e) { throw new Error('シートからの応答を読み取れませんでした。'); }
+            let data = null;
+            try { data = JSON.parse(text); } catch (e) { data = null; }
+            if (!data || typeof data !== 'object') {
+                throw new Error('シートからの応答を読み取れませんでした。\n\nウェブアプリのデプロイ設定（実行: 自分 / アクセス: 全員）と URL（…/exec）を確認してください。');
+            }
+            if (data.ok === false) {
+                const code = data.error || '';
+                let msg = data.message || 'シート側でエラーが発生しました。';
+                if (code === 'INVALID_TOKEN') msg = '合言葉（トークン）が一致しません。\n⚙ シート設定 の合言葉と、Apps Script のスクリプト プロパティ SYNC_TOKEN が同じか確認してください。';
+                else if (code === 'TOKEN_NOT_SET') msg = 'Apps Script のスクリプト プロパティ SYNC_TOKEN が未設定です。\nApps Script の「プロジェクトの設定 → スクリプト プロパティ」で SYNC_TOKEN を追加してください。';
+                else if (code === 'NO_DATA') msg = 'シートに保存データがまだありません。\n先に「☁️ シートへ保存」を実行してください。';
+                else if (code === 'BUSY') msg = '別の保存処理が実行中です。少し待ってからもう一度お試しください。';
+                throw new Error(msg);
+            }
+            return data;
+        }
+
+        async function gasTestConnection() {
+            const url = ((document.getElementById('gasUrlInput') || {}).value || '').trim();
+            const token = ((document.getElementById('gasTokenInput') || {}).value || '').trim();
+            if (!url || !token) { gasSetPingResult('URL と 合言葉 を入力してから接続テストしてください。', true); return; }
+            gasSetPingResult('接続テスト中…', false);
+            try {
+                const res = await gasPost({ url: url, token: token }, { action: 'ping', token: token });
+                const lines = [
+                    '✅ 接続OK：' + (res.spreadsheet_name || 'スプレッドシート'),
+                    'シート: ' + (Array.isArray(res.sheets) ? res.sheets.join(' / ') : '-'),
+                    '最終保存: ' + (res.has_data ? gasFmtJst(res.updated_at) : 'まだ保存データなし')
+                ];
+                gasSetPingResult(lines.join('\n'), false);
+            } catch (err) {
+                gasSetPingResult('❌ ' + (err && err.message ? err.message : err), true);
+            }
+        }
+
+        function gasBuildStore() {
+            // 保存直前に最新の計算状態（saleHistory など）を localStorage へ反映（exportData と同じ処理）
+            syncSaleHistoryToOpening();
+            const store = {};
+            GAS_SYNC_KEYS.forEach(k => { store[k] = localStorage.getItem(k); });
+            return store;
+        }
+
+        function gasBuildSummary() {
+            syncSaleHistoryToOpening();
+            const listedSet = getListedCodeSet();
+            const cogs = calculateCogsSummary(listedSet);
+
+            const now = new Date();
+            const curY = now.getFullYear();
+            const curM = (now.getMonth() + 1).toString().padStart(2, '0');
+            const targetMonthStr = `${curY}-${curM}`;
+            const targetYearStr = `${curY}`;
+
+            let curMonthCount = 0, curMonthRev = 0, curMonthProfit = 0;
+            let annualCount = 0, annualRevenue = 0, annualProfit = 0, annualFee = 0;
+            let annualPersonalCount = 0, annualPersonalRevenue = 0, annualPersonalProfit = 0;
+            let totalRev = 0, totalCost = 0, totalFee = 0, totalNet = 0;
+            let personalCount = 0, personalRev = 0, personalProfit = 0;
+
+            rawSales.forEach(d => {
+                const ds = d['購入完了日'] || '';
+                const r = parseMoney(d['商品代金']);
+                const p = parseMoney(d['販売利益']);
+                const isPersonal = getSaleUseType(d) === '個人用';
+                if (ds.startsWith(targetYearStr)) {
+                    if (isPersonal) { annualPersonalCount++; annualPersonalRevenue += r; annualPersonalProfit += p; }
+                    else { annualCount++; annualRevenue += r; annualProfit += p; annualFee += Math.max(0, r - p); }
+                }
+                if (!isPersonal && ds.includes(targetMonthStr)) { curMonthCount++; curMonthRev += r; curMonthProfit += p; }
+
+                const cost = parseInt(d['仕入れ単価']) || 0;
+                const fee = Math.max(0, r - p);
+                if (isPersonal) { personalCount++; personalRev += r; personalProfit += p; }
+                else { totalRev += r; totalCost += cost; totalFee += fee; totalNet += (p - cost); }
+            });
+            const curMonthCost = Math.max(0, curMonthRev - curMonthProfit);
+            const avgMargin = totalRev > 0 ? ((totalNet / totalRev) * 100).toFixed(1) : '0.0';
+
+            return [
+                { label: '保存日時（ブラウザ）', value: now.toISOString(), note: 'このボタンを押した日時（UTCのISO形式）' },
+                { label: '現在庫数（在庫一覧）', value: rawListing.length, note: 'メルカリ出品中の件数' },
+                { label: '販売履歴件数', value: rawSales.length, note: '' },
+                { label: '期首在庫件数', value: (openingInventory || []).length, note: '' },
+                { label: '新規購入件数', value: (newPurchases || []).length, note: '' },
+                { label: '管理番号マスター件数', value: Object.keys(masterMap || {}).length, note: '' },
+                { label: '棚卸チェック済み件数', value: Object.keys(inventoryChecks || {}).length, note: '' },
+                { label: '棚卸調整（紛失・廃棄など）件数', value: Object.keys(inventoryAdjustments || {}).length, note: '' },
+                { label: '今月の販売数（事業用）', value: curMonthCount, note: `${curY}年${now.getMonth() + 1}月` },
+                { label: '今月の売上（事業用）', value: curMonthRev, note: '' },
+                { label: '今月の費用（事業用）', value: curMonthCost, note: '' },
+                { label: '今月の利益（事業用）', value: curMonthProfit, note: '' },
+                { label: '年間売上（事業用）', value: annualRevenue, note: `${curY}年 / ${annualCount}個` },
+                { label: '年間手数料・送料（事業用）', value: annualFee, note: '' },
+                { label: '年間仕入原価（推定）', value: cogs.cogsAmt, note: '期首＋仕入－期末' },
+                { label: '年間純利益（推定）', value: annualProfit - cogs.cogsAmt, note: '販売利益 − 仕入原価（推定）' },
+                { label: '年間個人用（集計外）件数', value: annualPersonalCount, note: '' },
+                { label: '年間個人用（集計外）売上', value: annualPersonalRevenue, note: '' },
+                { label: '総売上（事業用）', value: totalRev, note: '全期間' },
+                { label: '総仕入費（事業用）', value: totalCost, note: '全期間' },
+                { label: '総手数料（事業用）', value: totalFee, note: '全期間' },
+                { label: '総純利益（事業用）', value: totalNet, note: '全期間' },
+                { label: '平均純利益率(%)', value: Number(avgMargin), note: '全期間' },
+                { label: '個人用（集計外）件数', value: personalCount, note: '全期間' },
+                { label: '個人用（集計外）売上', value: personalRev, note: '全期間' },
+                { label: '期首商品棚卸高', value: cogs.openingAmt, note: `${cogs.openingCount}件（事業用）` },
+                { label: '当期商品仕入高', value: cogs.purchaseAmt, note: `${cogs.purchaseCount}件（新規購入・事業用）` },
+                { label: '期末商品棚卸高', value: cogs.endingAmt, note: `${cogs.endingCount}件（出品中 ${cogs.endingListedCount}件 / 出品待機 ${cogs.endingUnknownCount}件）` },
+                { label: '売上原価（期首＋仕入－期末）', value: cogs.cogsAmt, note: '青色申告決算書 売上原価' },
+                { label: '販売済み仕入原価', value: cogs.soldAmt, note: `${cogs.soldCount}件` },
+                { label: '紛失・廃棄', value: cogs.lostDisposedAmt, note: `${cogs.lostDisposedCount}件（紛失 ${cogs.lostCount}件・廃棄 ${cogs.disposedCount}件）` },
+                { label: '個人用在庫（集計外）', value: cogs.personalAmt, note: `${cogs.personalCount}件` }
+            ];
+        }
+
+        function gasBuildSalesRows() {
+            return (rawSales || []).map(item => {
+                const price = parseMoney(item['商品代金']);
+                const cost = parseInt(item['仕入れ単価']) || 0;
+                const profit = parseMoney(item['販売利益']);
+                return [
+                    item['購入完了日'] || '',
+                    item['管理番号'] || '',
+                    item['注文NO'] || '',
+                    item['SKU'] || '',
+                    item['商品名'] || '',
+                    price,
+                    cost,
+                    Math.max(0, price - profit),
+                    profit,
+                    profit - cost,
+                    getSaleUseType(item),
+                    (Array.isArray(item['まとめ管理番号']) ? item['まとめ管理番号'] : []).join(', '),
+                    item['配送の方法'] || '',
+                    item['商品URL'] || ''
+                ];
+            });
+        }
+        function gasBuildListingRows() {
+            return (rawListing || []).map(item => [
+                item['出品日時'] || '',
+                item['管理番号'] || '',
+                item['注文NO'] || '',
+                item['SKU'] || '',
+                getCategory(item),
+                item['商品名'] || '',
+                item['配送の方法'] || '未定',
+                parseInt(item['仕入れ単価']) || 0,
+                parseInt(String(item['商品代金'] || '0').replace(/[^0-9]/g, '')) || 0,
+                parseInt(item['いいね！']) || 0,
+                item['商品URL'] || ''
+            ]);
+        }
+        function gasBuildOpeningRows() {
+            const listedSet = getListedCodeSet();
+            return (openingInventory || []).map(item => {
+                const adj = inventoryAdjustments[item.id] || inventoryAdjustments[normalizeCode(item.code)] || '';
+                return [
+                    item.code || '',
+                    item.excluded ? '対象外' : '対象',
+                    item.category || '',
+                    item.stockClass || '',
+                    adj || '',
+                    getInventoryStatus(item, listedSet),
+                    parseInt(item.cost) || 0,
+                    parseInt(item.price) || 0,
+                    item.orderNo || '',
+                    item.sku || '',
+                    (item.saleHistory || []).map(s => `${String(s.date).slice(0, 10)} ¥${s.price} ${s.useType}${s.bundle ? ' まとめ' : ''}`).join(' / '),
+                    item.title || '',
+                    getItemUrl(item)
+                ];
+            });
+        }
+        function gasBuildPurchaseRows() {
+            return (newPurchases || []).map(item => [
+                item.purchaseDate || '',
+                item.code || '',
+                item.orderNo || '',
+                item.sku || '',
+                item.category || '',
+                parseInt(item.cost) || 0,
+                parseInt(item.price) || 0,
+                item.useType || '事業用',
+                item.shipping || '',
+                item.title || '',
+                getItemUrl(item),
+                item.memo || ''
+            ]);
+        }
+
+        async function gasSaveToSheet() {
+            if (gasBusy) { alert('同期処理中です。少しお待ちください。'); return; }
+            const cfg = getGasSyncConfig();
+            if (!cfg.url || !cfg.token) {
+                openGasConfigModal('「シートへ保存」の前に、GAS Web App URL と 合言葉（トークン）を設定してください。');
+                return;
+            }
+            const btn = document.getElementById('gasSaveBtn');
+            gasBusy = true;
+            if (btn) { btn.disabled = true; btn.dataset.label = btn.innerText; btn.innerText = '☁️ 保存中…'; }
+            try {
+                const payload = {
+                    action: 'save',
+                    token: cfg.token,
+                    app: 'mercari-sales-manager',
+                    app_version: 1,
+                    saved_at: new Date().toISOString(),
+                    store: gasBuildStore(),
+                    summary: gasBuildSummary(),
+                    sales_headers: GAS_SALES_HEADERS,
+                    sales_rows: gasBuildSalesRows(),
+                    listing_headers: GAS_LISTING_HEADERS,
+                    listing_rows: gasBuildListingRows(),
+                    opening_headers: GAS_OPENING_HEADERS,
+                    opening_rows: gasBuildOpeningRows(),
+                    purchase_headers: GAS_PURCHASE_HEADERS,
+                    purchase_rows: gasBuildPurchaseRows()
+                };
+                const res = await gasPost(cfg, payload);
+                const savedAt = res.updated_at || new Date().toISOString();
+                const latest = getGasSyncConfig();
+                latest.url = cfg.url;
+                latest.token = cfg.token;
+                latest.lastSaveAt = savedAt;
+                saveGasSyncConfig(latest);
+                updateGasSyncStatus();
+                const c = res.counts || {};
+                alert(`✅ Googleシートへ保存しました。\n\n最終保存: ${gasFmtJst(savedAt)}\n\n販売履歴: ${c.sales !== undefined ? c.sales : rawSales.length}件\n現在庫一覧: ${c.listing !== undefined ? c.listing : rawListing.length}件\n期首在庫: ${c.openingInventory !== undefined ? c.openingInventory : (openingInventory || []).length}件\n新規購入: ${c.newPurchases !== undefined ? c.newPurchases : (newPurchases || []).length}件\nマスター: ${c.master !== undefined ? c.master : Object.keys(masterMap || {}).length}件\n\n（_raw_store ${res.chunks || 0}チャンク / 一覧シートも更新済み）`);
+            } catch (err) {
+                alert('⚠️ シートへの保存に失敗しました。\n\n' + (err && err.message ? err.message : err));
+            } finally {
+                gasBusy = false;
+                if (btn) { btn.disabled = false; btn.innerText = btn.dataset.label || '☁️ シートへ保存'; }
+            }
+        }
+
+        async function gasLoadFromSheet() {
+            if (gasBusy) { alert('同期処理中です。少しお待ちください。'); return; }
+            const cfg = getGasSyncConfig();
+            if (!cfg.url || !cfg.token) {
+                openGasConfigModal('「シートから復元」の前に、GAS Web App URL と 合言葉（トークン）を設定してください。');
+                return;
+            }
+            const btn = document.getElementById('gasLoadBtn');
+            gasBusy = true;
+            if (btn) { btn.disabled = true; btn.dataset.label = btn.innerText; btn.innerText = '⬇️ 読み込み中…'; }
+            try {
+                const res = await gasPost(cfg, { action: 'load', token: cfg.token });
+                if (!res.store || typeof res.store !== 'object') {
+                    throw new Error('シートから保存データを取得できませんでした。');
+                }
+                gasPendingRestore = res;
+                renderGasRestoreModal(res);
+                const modal = document.getElementById('gasRestoreModal');
+                if (modal) modal.style.display = 'flex';
+            } catch (err) {
+                alert('⚠️ シートからの読み込みに失敗しました。\n\n' + (err && err.message ? err.message : err));
+            } finally {
+                gasBusy = false;
+                if (btn) { btn.disabled = false; btn.innerText = btn.dataset.label || '⬇️ シートから復元'; }
+            }
+        }
+
+        function renderGasRestoreModal(res) {
+            const body = document.getElementById('gasRestoreBody');
+            if (!body) return;
+            const c = res.counts || {};
+            const stored = res.store || {};
+            const summary = Array.isArray(res.summary) ? res.summary : [];
+            const countOf = (key) => {
+                try {
+                    const v = JSON.parse(stored[key]);
+                    if (Array.isArray(v)) return v.length;
+                    if (v && typeof v === 'object') return Object.keys(v).length;
+                } catch (e) {}
+                return 0;
+            };
+            const val = (k, fallback) => (c[k] !== undefined && c[k] !== null) ? c[k] : fallback;
+            const rows = [
+                ['保存日時（シート）', gasFmtJst(res.updated_at || res.saved_at)],
+                ['販売履歴', val('sales', countOf('mercari_last_sales')) + '件'],
+                ['現在庫一覧', val('listing', countOf('mercari_last_listing')) + '件'],
+                ['期首在庫', val('openingInventory', countOf('mercari_opening_inventory')) + '件'],
+                ['新規購入', val('newPurchases', countOf('mercari_new_purchases')) + '件'],
+                ['管理番号マスター', val('master', countOf('mercari_master_map')) + '件'],
+                ['棚卸チェック', val('inventoryChecks', countOf('mercari_inventory_checks')) + '件'],
+                ['棚卸調整', val('inventoryAdjustments', countOf('mercari_inventory_adjustments')) + '件']
+            ];
+            const pick = label => {
+                const hit = summary.find(s => s && s.label === label);
+                return hit ? hit.value : null;
+            };
+            const annualRev = pick('年間売上（事業用）');
+            if (annualRev !== null && annualRev !== undefined) rows.push(['年間売上（事業用）', '¥' + Number(annualRev).toLocaleString()]);
+            const monthlyCount = pick('今月の販売数（事業用）');
+            if (monthlyCount !== null && monthlyCount !== undefined) rows.push(['今月の販売数（事業用）', monthlyCount + '件']);
+
+            let html = '<table class="gas-restore-kv"><tbody>';
+            rows.forEach(([k, v]) => { html += `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`; });
+            html += '</tbody></table>';
+            html += '<div class="gas-restore-warn">⚠️ 「復元する」を押すと、いまこのブラウザに保存されているデータ（8項目すべて）が、シートの内容で上書きされます。</div>';
+            body.innerHTML = html;
+        }
+
+        function closeGasRestoreModal() {
+            const modal = document.getElementById('gasRestoreModal');
+            if (modal) modal.style.display = 'none';
+            gasPendingRestore = null;
+        }
+
+        function gasConfirmRestore() {
+            const data = gasPendingRestore;
+            if (!data || !data.store) { closeGasRestoreModal(); return; }
+            try {
+                const store = data.store;
+                GAS_SYNC_KEYS.forEach(k => {
+                    const v = store[k];
+                    if (v === null || v === undefined) localStorage.removeItem(k);
+                    else if (typeof v === 'string') localStorage.setItem(k, v);
+                    else localStorage.setItem(k, JSON.stringify(v));
+                });
+
+                // localStorage に書き込んだ値をメモリ上の変数へ読み込み直す
+                const parseOr = (key, def) => {
+                    try {
+                        const raw = localStorage.getItem(key);
+                        if (raw === null) return def;
+                        const v = JSON.parse(raw);
+                        return v === null || v === undefined ? def : v;
+                    } catch (e) { return def; }
+                };
+                const arrOr = (key) => { const v = parseOr(key, []); return Array.isArray(v) ? v : []; };
+                const objOr = (key) => { const v = parseOr(key, {}); return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; };
+
+                rawListing = arrOr('mercari_last_listing');
+                rawSales = arrOr('mercari_last_sales');
+                masterMap = objOr('mercari_master_map');
+                openingInventory = arrOr('mercari_opening_inventory');
+                inventoryChecks = objOr('mercari_inventory_checks');
+                inventoryAdjustments = objOr('mercari_inventory_adjustments');
+                manualSaleMeta = objOr('mercari_manual_sale_meta');
+                newPurchases = arrOr('mercari_new_purchases');
+
+                // JSONバックアップのインポート時と同じ手順で画面へ反映
+                applyMasterData();
+                const excludedItems = removeSoldFromListing();
+                syncSaleHistoryToOpening();
+                isFirstLoadStock = true;
+                selectedCategories = [];
+                updateAllUI();
+
+                const cfg = getGasSyncConfig();
+                cfg.lastLoadAt = new Date().toISOString();
+                saveGasSyncConfig(cfg);
+                updateGasSyncStatus();
+
+                closeGasRestoreModal();
+                alert(`✅ Googleシートから復元しました。\n\n保存日時: ${gasFmtJst(data.updated_at || data.saved_at)}\n販売履歴 ${rawSales.length}件 / 在庫一覧 ${rawListing.length}件 / 期首在庫 ${openingInventory.length}件 / 新規購入 ${newPurchases.length}件`);
+                if (excludedItems && excludedItems.length) showExcludeModal(excludedItems);
+            } catch (err) {
+                alert('⚠️ 復元中にエラーが発生しました。\n\n' + (err && err.message ? err.message : err));
+            }
+        }
+
+        updateGasSyncStatus();
     </script>
 </body>
 </html>
